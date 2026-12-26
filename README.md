@@ -57,11 +57,6 @@ All the rules run on the server, in `db.py`, inside one transaction with the INS
 
 ## Deployment (Azure App Service + Azure Database for MySQL)
 
-Live site: https://fittau-studio.azurewebsites.net
-
-Every push to `main` updates the live site automatically (`.github/workflows/deploy.yml`; progress is in
-the repository's Actions tab). Database changes are not deployed: run SQL on the Azure server separately.
-
 Environment variables on the App Service: `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME=fittau`,
 `SECRET_KEY` (a long random string), `TZ=Asia/Jerusalem`, `SCM_DO_BUILD_DURING_DEPLOYMENT=1`.
 Startup command:
