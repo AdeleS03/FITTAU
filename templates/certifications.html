@@ -1,0 +1,41 @@
+{% extends "layout.html" %}
+{% block title %}הסמכות{% endblock %}
+{% block content %}
+<h1>הסמכות מאמנים</h1>
+<p class="muted">לא ניתן להסיר הסמכה ממאמן שמשובץ לאימון עתידי מאותו סוג. יש להחליף קודם את המאמן באימון.</p>
+<div class="table-wrap"><table>
+    <tr><th>מאמן/ת</th><th>הסמכות</th><th>הוספת הסמכה</th></tr>
+    {% for c in coaches %}
+    {% set mine = certs.get(c.CoachID, []) %}
+    {% set mine_ids = mine|map(attribute='TypeID')|list %}
+    <tr>
+        <td><strong>{{ c.FullName }}</strong></td>
+        <td>
+            {% for cert in mine %}
+            <form method="post" class="inline" style="margin-inline-end: 0.4rem">
+                <input type="hidden" name="action" value="remove">
+                <input type="hidden" name="coach_id" value="{{ c.CoachID }}">
+                <input type="hidden" name="type_id" value="{{ cert.TypeID }}">
+                <span class="badge special">{{ cert.Name }} ({{ cert.Difficulty }})
+                    <button type="submit" title="הסרת ההסמכה" style="border: 0; background: none; color: var(--err); cursor: pointer; padding: 0">✕</button></span>
+            </form>
+            {% else %}<span class="muted">אין</span>{% endfor %}
+        </td>
+        <td>
+            <form method="post" class="inline">
+                <input type="hidden" name="action" value="add">
+                <input type="hidden" name="coach_id" value="{{ c.CoachID }}">
+                <select name="type_id" required>
+                    <option value="">בחירת סוג…</option>
+                    {% for t in types if t.TypeID not in mine_ids %}
+                    <option value="{{ t.TypeID }}">{{ t.Name }} (קושי {{ t.Difficulty }})</option>
+                    {% endfor %}
+                </select>
+                <button class="btn small" type="submit">הוספה</button>
+            </form>
+        </td>
+    </tr>
+    {% endfor %}
+</table></div>
+<p class="muted">מוצגים מאמנים פעילים בלבד.</p>
+{% endblock %}

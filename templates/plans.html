@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% block title %}מחירי מנוי{% endblock %}
+{% block content %}
+<h1>מחירי מסלולי המנוי</h1>
+<p class="muted">שינוי המחיר חל על רכישות חדשות בלבד. הסכום ששולם ברכישות קודמות נשמר.</p>
+<div class="table-wrap"><table style="max-width: 640px">
+    <tr><th>מסלול</th><th>משך</th><th class="num">מחיר נוכחי</th><th>מחיר חדש</th></tr>
+    {% for p in plans %}
+    <tr>
+        <td>{{ 'חודשי' if p.PlanName == 'MONTHLY' else 'שנתי' }}</td>
+        <td>{{ p.DurationMonths }} חודשים</td>
+        <td class="num">{{ p.CurrentPrice|money }}</td>
+        <td><form method="post" class="inline">
+            <input type="hidden" name="plan" value="{{ p.PlanName }}">
+            <input type="number" name="price" min="0" step="0.01" value="{{ p.CurrentPrice }}" style="width: 110px" required>
+            <button class="btn small" type="submit">עדכון</button></form></td>
+    </tr>
+    {% endfor %}
+</table></div>
+{% endblock %}

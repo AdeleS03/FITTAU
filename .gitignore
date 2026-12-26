@@ -1,0 +1,14 @@
+# local settings with the MySQL password - never upload
+config.py
+.env
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+instance/
+
+# editors
+.idea/
+.vscode/

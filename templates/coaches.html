@@ -1,0 +1,36 @@
+{% extends "layout.html" %}
+{% block title %}מאמנים{% endblock %}
+{% block content %}
+<h1>מאמנים</h1>
+<div class="table-wrap"><table>
+    <tr><th>שם</th><th>ת״ז</th><th>טלפון</th><th>תאריך לידה</th><th>הסמכות</th><th class="num">אימונים עתידיים</th><th>מצב</th><th></th></tr>
+    {% for c in coaches %}
+    <tr class="{{ 'dim' if c.RemovedAt }}">
+        <td>{{ c.FullName }}</td><td>{{ c.CoachID }}</td><td>{{ c.Phone }}</td><td>{{ c.BirthDate|dmy }}</td>
+        <td>{{ certs.get(c.CoachID, [])|join(', ') or '—' }}</td>
+        <td class="num">{{ c.FutureWorkouts }}</td>
+        <td>{% if c.RemovedAt %}<span class="badge err">הוסר {{ c.RemovedAt|dmy }}</span>{% else %}<span class="badge ok">פעיל</span>{% endif %}</td>
+        <td>{% if not c.RemovedAt %}
+            <form method="post" class="inline">
+                <input type="hidden" name="action" value="remove">
+                <input type="hidden" name="coach_id" value="{{ c.CoachID }}">
+                <button class="btn danger small" type="submit">הסרה</button>
+            </form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+</table></div>
+<p class="muted">הסרה אינה מוחקת את המאמן: פרטיו והאימונים שהעביר נשמרים. אחרי ההסרה לא ניתן לשבץ אותו לאימונים חדשים.</p>
+
+<div class="card">
+    <h2 style="margin-top: 0">הוספת מאמן</h2>
+    <form method="post" class="toolbar">
+        <input type="hidden" name="action" value="add">
+        <div><label>שם מלא</label><input type="text" name="full_name" maxlength="100" required></div>
+        <div><label>תעודת זהות</label><input type="text" name="coach_id" pattern="\d{9}" maxlength="9" title="9 ספרות" required></div>
+        <div><label>טלפון</label><input type="text" name="phone" maxlength="20" required></div>
+        <div><label>תאריך לידה</label><input type="date" name="birth_date" required></div>
+        <div><button class="btn" type="submit">הוספה</button></div>
+    </form>
+    <p class="muted">את ההסמכות מעדכנים בעמוד <a href="{{ url_for('certifications') }}">הסמכות</a>.</p>
+</div>
+{% endblock %}

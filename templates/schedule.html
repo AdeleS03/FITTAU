@@ -1,0 +1,39 @@
+{% extends "layout.html" %}
+{% block title %}לוח אימונים{% endblock %}
+{% block content %}
+<h1>לוח אימונים, 14 הימים הקרובים</h1>
+<p class="muted">עד 3 אימונים רגילים בשבוע (ראשון עד שבת). בכל חודש 2 אימונים מיוחדים בלי תשלום, ומעבר לכך במחיר האימון.</p>
+{% if workouts %}
+<div class="table-wrap"><table>
+    <tr><th>תאריך</th><th>יום</th><th>שעה</th><th>סוג</th><th>אימון</th><th>קושי</th><th>מאמן/ת</th>
+        <th class="num">מקומות פנויים</th><th></th></tr>
+    {% for w in workouts %}
+    {% set st = status.get((w.SlotID, w.WorkoutDate)) %}
+    <tr>
+        <td>{{ w.WorkoutDate|dmy }}</td>
+        <td>{{ w.WorkoutDate|weekday }}</td>
+        <td>{{ w.StartTime|hhmm }}–{{ w.EndTime|hhmm }}</td>
+        <td>{% if w.SlotKind == 'SPECIAL' %}<span class="badge special">מיוחד</span>{% else %}<span class="badge regular">רגיל</span>{% endif %}</td>
+        <td>{{ w.TypeName or 'יוגה' }}</td>
+        <td>{% if w.Difficulty %}<span class="dots">{{ '●' * w.Difficulty }}{{ '○' * (5 - w.Difficulty) }}</span>{% endif %}</td>
+        <td>{{ w.CoachName }}</td>
+        <td class="num">{{ w.FreePlaces }} / {{ w.Capacity }}</td>
+        <td>
+            {% if st == 'active' %}<span class="badge ok">רשום/ה</span>
+            {% elif st == 'cancelled' %}<span class="badge err">בוטל</span>
+            {% elif w.FreePlaces <= 0 %}<span class="badge warn">מלא</span>
+            {% else %}
+            <form method="post" action="{{ url_for('book') }}" class="inline">
+                <input type="hidden" name="slot_id" value="{{ w.SlotID }}">
+                <input type="hidden" name="workout_date" value="{{ w.WorkoutDate.isoformat() }}">
+                <button class="btn small" type="submit">הרשמה</button>
+            </form>
+            {% endif %}
+        </td>
+    </tr>
+    {% endfor %}
+</table></div>
+{% else %}
+<p class="muted">אין אימונים שנקבעו ב-14 הימים הקרובים.</p>
+{% endif %}
+{% endblock %}

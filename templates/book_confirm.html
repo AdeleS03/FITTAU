@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+{% block title %}אישור תשלום{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 560px">
+    <h1>ההרשמה הזאת כרוכה בתשלום</h1>
+    {% if price_changed %}<div class="flash info">המחיר השתנה מאז שהוצג לך. זה המחיר המעודכן.</div>{% endif %}
+    <p>כבר ניצלת את 2 האימונים המיוחדים שכלולים במנוי בחודש הזה.</p>
+    <table>
+        <tr><th>אימון</th><td>{{ workout.TypeName }}</td></tr>
+        <tr><th>תאריך</th><td>{{ workout.WorkoutDate|dmy }}, יום {{ workout.WorkoutDate|weekday }}</td></tr>
+        <tr><th>שעה</th><td>{{ workout.StartTime|hhmm }}–{{ workout.EndTime|hhmm }}</td></tr>
+        <tr><th>מאמן/ת</th><td>{{ workout.CoachName }}</td></tr>
+        <tr><th>מחיר</th><td><strong>{{ price|money }}</strong></td></tr>
+    </table>
+    <p class="muted">תשלום על אימון מיוחד נוסף אינו מוחזר אם מבטלים את ההרשמה.</p>
+    <form method="post" action="{{ url_for('book') }}" class="inline">
+        <input type="hidden" name="slot_id" value="{{ workout.SlotID }}">
+        <input type="hidden" name="workout_date" value="{{ workout.WorkoutDate.isoformat() }}">
+        <input type="hidden" name="shown_price" value="{{ price }}">
+        <input type="hidden" name="confirm" value="1">
+        <button class="btn" type="submit">אישור תשלום והרשמה</button>
+        <a class="btn secondary" href="{{ url_for('schedule') }}">ביטול</a>
+    </form>
+</div>
+{% endblock %}

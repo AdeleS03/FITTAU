@@ -1,0 +1,87 @@
+{% extends "layout.html" %}
+{% block title %}דוחות{% endblock %}
+{% block content %}
+<h1>דוחות ניהוליים</h1>
+
+<h2>דוח 1: תמונת מצב</h2>
+<div class="cards">
+    <div class="stat"><div class="num">{{ snapshot.Active }}</div><div class="label">מנויים פעילים</div></div>
+    <div class="stat"><div class="num">{{ snapshot.TotalTrainees - snapshot.Active }}</div><div class="label">מתאמנים לא פעילים (כולל ממתינים)</div></div>
+    <div class="stat"><div class="num">{{ snapshot.Pending }}</div><div class="label">ממתינים לאישור</div></div>
+    <div class="stat"><div class="num">{{ snapshot.ActiveRegs }}</div><div class="label">הרשמות פעילות (סה״כ)</div></div>
+    <div class="stat"><div class="num">{{ snapshot.CancelledRegs }}</div><div class="label">הרשמות שבוטלו</div></div>
+    <div class="stat"><div class="num">{{ snapshot.UpcomingRegs }}</div><div class="label">הרשמות לאימונים קרובים</div></div>
+    <div class="stat"><div class="num">{{ snapshot.ActiveCoaches }}</div><div class="label">מאמנים פעילים</div></div>
+    <div class="stat"><div class="num">{{ snapshot.FutureWorkouts }}</div><div class="label">אימונים עתידיים בלוח</div></div>
+</div>
+
+<div class="card">
+    <h2 style="margin-top: 0">דוח 2: הכנסות לפי חודש</h2>
+    <p class="muted">מנויים לפי חודש הרכישה, ותשלומים נוספים על אימונים מיוחדים לפי חודש ההרשמה (כולל הרשמות שבוטלו, כי התשלום אינו מוחזר).</p>
+    <div class="legend"><span style="--c: var(--purple-mid)">מנויים</span><span style="--c: var(--lavender)">אימונים מיוחדים</span></div>
+    {% for r in income %}
+    <div class="bar-row">
+        <div>{{ '%02d'|format(r.Month) }}/{{ r.Year }}</div>
+        <div class="bar-track">
+            <div class="bar" style="width: {{ (r.MembershipIncome / max_income * 100)|round(1) }}%"></div>
+            <div class="bar special" style="width: {{ (r.SpecialIncome / max_income * 100)|round(1) }}%"></div>
+        </div>
+        <div class="num">{{ r.TotalIncome|money }}</div>
+    </div>
+    {% endfor %}
+    <div class="table-wrap" style="margin-top: 1rem"><table>
+        <tr><th>חודש</th><th class="num">רכישות מנוי</th><th class="num">הכנסות ממנויים</th><th class="num">הרשמות בתשלום</th><th class="num">הכנסות מאימונים מיוחדים</th><th class="num">סה״כ</th></tr>
+        {% for r in income %}
+        <tr><td>{{ '%02d'|format(r.Month) }}/{{ r.Year }}</td><td class="num">{{ r.Purchases }}</td>
+            <td class="num">{{ r.MembershipIncome|money }}</td><td class="num">{{ r.PaidRegs }}</td>
+            <td class="num">{{ r.SpecialIncome|money }}</td><td class="num"><strong>{{ r.TotalIncome|money }}</strong></td></tr>
+        {% endfor %}
+    </table></div>
+</div>
+
+<div class="card">
+    <h2 style="margin-top: 0">דוח 3: תפוסה לפי מועד קבוע</h2>
+    <p class="muted">ממוצע ההרשמות הפעילות לאימון, באימונים שהתקיימו (עד אתמול), כולל אימונים בלי נרשמים. ממוין מהמבוקש ביותר.</p>
+    <div class="legend"><span style="--c: var(--purple-mid)">רגיל (קיבולת 20)</span><span style="--c: var(--lavender)">מיוחד</span></div>
+    {% for r in occupancy %}
+    <div class="bar-row">
+        <div>{{ r.Weekday|weekday }} {{ r.StartTime|hhmm }}</div>
+        <div class="bar-track"><div class="bar {{ 'special' if r.SlotKind == 'SPECIAL' }}"
+             style="width: {{ (r.AvgParticipants / max_avg * 100)|round(1) }}%"></div></div>
+        <div class="num">{{ '%.1f'|format(r.AvgParticipants) }} <span class="muted">({{ r.WorkoutsHeld }})</span></div>
+    </div>
+    {% endfor %}
+    <p class="muted">בסוגריים: מספר האימונים שהתקיימו במועד.</p>
+</div>
+
+<div class="card">
+    <h2 style="margin-top: 0">דוח 4: הרשמות וביטולים לפי שבוע</h2>
+    <p class="muted">לפי תאריך האימון. שבוע מתחיל ביום ראשון.</p>
+    <div class="legend"><span style="--c: var(--purple-mid)">פעילות</span><span style="--c: #e5a3a9">בוטלו</span></div>
+    {% for r in weekly %}
+    <div class="bar-row">
+        <div>{{ r.WeekStart|dmy }}</div>
+        <div class="bar-track">
+            <div class="bar" style="width: {{ (r.ActiveRegs / max_week * 100)|round(1) }}%"></div>
+            <div class="bar cancel" style="width: {{ (r.CancelledRegs / max_week * 100)|round(1) }}%"></div>
+        </div>
+        <div class="num">{{ r.ActiveRegs }} / {{ r.CancelledRegs }}</div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="card">
+    <h2 style="margin-top: 0">דוח 5: פעילות מאמנים</h2>
+    <p class="muted">אימונים שהתקיימו בפועל והרשמות פעילות אליהם. ממוין לפי סך האימונים.</p>
+    <div class="table-wrap"><table>
+        <tr><th>מאמן/ת</th><th class="num">אימונים רגילים</th><th class="num">הרשמות ברגילים</th>
+            <th class="num">אימונים מיוחדים</th><th class="num">הרשמות במיוחדים</th><th class="num">סה״כ אימונים</th></tr>
+        {% for c in coaches %}
+        <tr><td>{{ c.FullName }}{% if c.RemovedAt %} <span class="badge warn">הוסר</span>{% endif %}</td>
+            <td class="num">{{ c.RegularWorkouts }}</td><td class="num">{{ c.RegularRegs }}</td>
+            <td class="num">{{ c.SpecialWorkouts }}</td><td class="num">{{ c.SpecialRegs }}</td>
+            <td class="num"><strong>{{ c.TotalWorkouts }}</strong></td></tr>
+        {% endfor %}
+    </table></div>
+</div>
+{% endblock %}

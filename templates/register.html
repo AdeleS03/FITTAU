@@ -1,0 +1,37 @@
+{% extends "layout.html" %}
+{% block title %}הרשמה{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 640px">
+    <h1>הרשמה למתאמנים</h1>
+    <p class="muted">לאחר ההרשמה מנהל הסטודיו יאשר את הרישום, ואז אפשר לרכוש מנוי.</p>
+    <form class="stack" method="post" style="max-width: none">
+        <div class="grid2">
+            <div><label for="full_name">שם מלא</label>
+                <input type="text" id="full_name" name="full_name" maxlength="100" value="{{ form.full_name }}" required></div>
+            <div><label for="user_id">תעודת זהות</label>
+                <input type="text" id="user_id" name="user_id" inputmode="numeric" pattern="\d{9}" maxlength="9"
+                       title="9 ספרות" value="{{ form.user_id }}" required></div>
+            <div><label for="phone">טלפון</label>
+                <input type="text" id="phone" name="phone" maxlength="20" value="{{ form.phone }}" required></div>
+            <div><label for="birth_date">תאריך לידה</label>
+                <input type="date" id="birth_date" name="birth_date" value="{{ form.birth_date }}" required></div>
+            <div><label for="city">עיר</label>
+                <input type="text" id="city" name="city" maxlength="80" value="{{ form.city }}" required></div>
+            <div><label for="street">רחוב</label>
+                <input type="text" id="street" name="street" maxlength="120" value="{{ form.street }}" required></div>
+            <div><label for="house_number">מספר בית</label>
+                <input type="text" id="house_number" name="house_number" maxlength="15" value="{{ form.house_number }}" required></div>
+            <div><label for="email">דוא״ל</label>
+                <input type="email" id="email" name="email" maxlength="254" value="{{ form.email }}" required></div>
+            <div><label for="password">סיסמה (לפחות 6 תווים)</label>
+                <input type="password" id="password" name="password" minlength="6" required></div>
+            <div><label for="password2">אימות סיסמה</label>
+                <input type="password" id="password2" name="password2" minlength="6" required></div>
+        </div>
+        {% include "health_text.html" %}
+        <label class="check"><input type="checkbox" name="health_signed" {% if form.health_signed %}checked{% endif %}>
+            אני מאשר/ת את הצהרת הבריאות (אפשר גם לחתום מאוחר יותר, אבל המנוי לא יהיה בתוקף בלעדיה)</label>
+        <div><button class="btn" type="submit">הרשמה</button></div>
+    </form>
+</div>
+{% endblock %}

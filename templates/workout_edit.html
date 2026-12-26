@@ -1,0 +1,50 @@
+{% extends "layout.html" %}
+{% block title %}עריכת אימון{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 640px">
+    <h1>עריכת אימון</h1>
+    <table>
+        <tr><th>תאריך</th><td>{{ workout.WorkoutDate|dmy }}, יום {{ workout.WorkoutDate|weekday }}</td></tr>
+        <tr><th>שעה</th><td>{{ workout.StartTime|hhmm }}–{{ workout.EndTime|hhmm }}</td></tr>
+        <tr><th>סוג</th><td>{{ 'מיוחד: ' ~ workout.TypeName if workout.SlotKind == 'SPECIAL' else 'רגיל' }}</td></tr>
+        <tr><th>מאמן/ת נוכחי/ת</th><td>{{ workout.CoachName }}</td></tr>
+        <tr><th>הרשמות פעילות</th><td>{{ workout.ActiveRegs }}</td></tr>
+    </table>
+
+    {% if workout.IsFuture %}
+    <form method="post" class="stack" style="margin-top: 1rem">
+        <input type="hidden" name="slot_id" value="{{ workout.SlotID }}">
+        <input type="hidden" name="workout_date" value="{{ workout.WorkoutDate.isoformat() }}">
+        {% if workout.SlotKind == 'REGULAR' %}
+            <div><label>מאמן/ת חדש/ה</label>
+            <select name="choice" required>
+                {% for c in coaches %}<option value="{{ c.CoachID }}" {{ 'selected' if c.CoachID == workout.CoachID }}>{{ c.FullName }}</option>{% endfor %}
+            </select></div>
+        {% elif workout.ActiveRegs == 0 %}
+            <div><label>סוג אימון ומאמן/ת</label>
+            <select name="choice" required>
+                {% for p in pairs %}
+                <option value="{{ p.TypeID }}|{{ p.CoachID }}" {{ 'selected' if p.TypeID == workout.TypeID and p.CoachID == workout.CoachID }}>
+                    {{ p.Name }} (קושי {{ p.Difficulty }}) — {{ p.FullName }}</option>
+                {% endfor %}
+            </select></div>
+            <p class="muted">לאימון אין הרשמות פעילות, ולכן אפשר לשנות גם את סוגו.</p>
+        {% else %}
+            <input type="hidden" name="current_type" value="{{ workout.TypeID }}">
+            <div><label>מאמן/ת חדש/ה (מוסמכים ל-{{ workout.TypeName }})</label>
+            <select name="choice" required>
+                {% for p in pairs if p.TypeID == workout.TypeID %}
+                <option value="{{ p.CoachID }}" {{ 'selected' if p.CoachID == workout.CoachID }}>{{ p.FullName }}</option>
+                {% endfor %}
+            </select></div>
+            <p class="muted">לאימון יש הרשמות פעילות, ולכן אפשר להחליף רק את המאמן ולא את סוג האימון.</p>
+        {% endif %}
+        <p class="muted">ההחלפה נשמרת עם שמך כמנהל/ת שביצע/ה את השיבוץ. ההרשמות לאימון נשארות.</p>
+        <div><button class="btn" type="submit">שמירה</button>
+            <a class="btn secondary" href="{{ url_for('manager_workouts', **{'from': workout.WorkoutDate.isoformat()}) }}">חזרה</a></div>
+    </form>
+    {% else %}
+    <p class="muted">האימון כבר התחיל ולכן אי אפשר לערוך אותו.</p>
+    {% endif %}
+</div>
+{% endblock %}

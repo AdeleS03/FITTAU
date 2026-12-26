@@ -1,0 +1,28 @@
+{% extends "layout.html" %}
+{% block title %}ניהול{% endblock %}
+{% block content %}
+<h1>לוח מנהל</h1>
+<div class="cards">
+    <div class="stat"><div class="num">{{ snapshot.Active }}</div><div class="label">מנויים פעילים</div></div>
+    <div class="stat"><div class="num">{{ snapshot.TotalTrainees - snapshot.Active - snapshot.Pending }}</div><div class="label">מאושרים ולא פעילים</div></div>
+    <div class="stat"><div class="num">{{ snapshot.Pending }}</div><div class="label">ממתינים לאישור</div></div>
+    <div class="stat"><div class="num">{{ snapshot.FutureWorkouts }}</div><div class="label">אימונים עתידיים בלוח</div></div>
+</div>
+
+<h2>מתאמנים שממתינים לאישור</h2>
+{% if pending %}
+<div class="table-wrap"><table>
+    <tr><th>שם</th><th>ת״ז</th><th>דוא״ל</th><th>טלפון</th><th>עיר</th><th>נרשם/ה</th><th>הצהרת בריאות</th><th></th></tr>
+    {% for t in pending %}
+    <tr>
+        <td>{{ t.FullName }}</td><td>{{ t.UserID }}</td><td>{{ t.Email }}</td><td>{{ t.Phone }}</td><td>{{ t.City }}</td>
+        <td>{{ t.RegisteredOn|dmy }}</td>
+        <td>{% if t.HealthSigned %}<span class="badge ok">חתומה</span>{% else %}<span class="badge warn">לא חתומה</span>{% endif %}</td>
+        <td><form method="post" action="{{ url_for('approve') }}" class="inline">
+            <input type="hidden" name="user_id" value="{{ t.UserID }}">
+            <button class="btn small" type="submit">אישור</button></form></td>
+    </tr>
+    {% endfor %}
+</table></div>
+{% else %}<p class="muted">אין מתאמנים שממתינים לאישור.</p>{% endif %}
+{% endblock %}

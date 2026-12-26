@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+{% block title %}ברוכים הבאים{% endblock %}
+{% block content %}
+<section class="hero">
+    <h1>נושמים, נמתחים, מתחזקים</h1>
+    <p>FITTAU הוא סטודיו יוגה שפתוח בכל ימות השבוע: 22 שיעורים רגילים ו-4 שיעורים מיוחדים בכל שבוע,
+        ב-60 דקות לכל שיעור. נרשמים באתר, רוכשים מנוי ושומרים מקום בשיעור.</p>
+    <p>
+        <a class="btn" href="{{ url_for('register') }}">הרשמה למתאמנים חדשים</a>
+        <a class="btn secondary" href="{{ url_for('login') }}">כבר רשומים? התחברות</a>
+    </p>
+</section>
+<div class="cards">
+    <div class="stat"><div class="num">מנוי חודשי</div><div class="label">או מנוי שנתי, לבחירתך</div></div>
+    <div class="stat"><div class="num">3</div><div class="label">שיעורים רגילים בשבוע לכל מנוי</div></div>
+    <div class="stat"><div class="num">2</div><div class="label">שיעורים מיוחדים בחודש בלי תשלום נוסף</div></div>
+    <div class="stat"><div class="num">14</div><div class="label">ימים קדימה פתוחים להרשמה</div></div>
+</div>
+{% endblock %}

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}FITTAU{% endblock %} | סטודיו יוגה FITTAU</title>
+    <link rel="icon" href="{{ url_for('static', filename='logo.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+<header class="topbar">
+    <a class="logo" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='logo.svg') }}" alt="FITTAU"></a>
+    <nav>
+        {% if role == 'manager' %}
+            <a href="{{ url_for('manager_home') }}">אישורים</a>
+            <a href="{{ url_for('members') }}">מנויים</a>
+            <a href="{{ url_for('manager_workouts') }}">לוח אימונים</a>
+            <a href="{{ url_for('manager_schedule') }}">קביעת אימון</a>
+            <a href="{{ url_for('coaches') }}">מאמנים</a>
+            <a href="{{ url_for('certifications') }}">הסמכות</a>
+            <a href="{{ url_for('types') }}">סוגי אימון</a>
+            <a href="{{ url_for('plans') }}">מחירי מנוי</a>
+            <a href="{{ url_for('reports') }}">דוחות</a>
+        {% elif role == 'trainee' %}
+            <a href="{{ url_for('trainee_home') }}">המנוי שלי</a>
+            <a href="{{ url_for('schedule') }}">לוח אימונים</a>
+            <a href="{{ url_for('my_workouts') }}">האימונים שלי</a>
+            <a href="{{ url_for('purchase') }}">רכישת מנוי</a>
+        {% else %}
+            <a href="{{ url_for('login') }}">התחברות</a>
+            <a href="{{ url_for('register') }}">הרשמה</a>
+        {% endif %}
+    </nav>
+    {% if role %}
+        <div class="who">שלום, {{ user_name }}{% if role == 'manager' %} (מנהל/ת){% endif %}
+            <a href="{{ url_for('logout') }}">התנתקות</a></div>
+    {% endif %}
+</header>
+<main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+</main>
+<footer>FITTAU · סטודיו יוגה · כל אימון נמשך 60 דקות</footer>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% block title %}רכישת מנוי{% endblock %}
+{% block content %}
+<h1>רכישת מנוי</h1>
+<p class="muted">המנוי החדש יתחיל ב-<strong>{{ next_start|dmy }}</strong>: היום, או ביום שאחרי סוף התקופה האחרונה שכבר רכשת.</p>
+<div class="cards">
+    {% for plan in plans %}
+    <div class="card" style="margin: 0">
+        <h2 style="margin-top: 0">{{ 'מנוי חודשי' if plan.PlanName == 'MONTHLY' else 'מנוי שנתי' }}</h2>
+        <div class="stat" style="border: 0; padding: 0"><div class="num">{{ plan.CurrentPrice|money }}</div>
+            <div class="label">{{ plan.DurationMonths }} חודשים</div></div>
+        <form method="post" style="margin-top: 0.8rem">
+            <input type="hidden" name="plan" value="{{ plan.PlanName }}">
+            <button class="btn" type="submit">רכישה</button>
+        </form>
+    </div>
+    {% endfor %}
+</div>
+<p class="muted">אין חיוב אמיתי: התשלום נשמר במערכת לצורך מעקב ודוחות.</p>
+{% endblock %}
