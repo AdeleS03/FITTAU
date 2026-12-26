@@ -4,7 +4,6 @@ main.py decides what the site does: it reads forms, checks the user's role and s
 All SQL is in db.py. Every route starts by checking the role, including POST routes,
 because hiding a button does not stop someone from sending the request directly.
 """
-import os
 import re
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
@@ -13,27 +12,15 @@ import mysql.connector
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import config
 import db
 
 app = Flask(__name__)
 
-if os.getenv("DB_HOST"):
-    # Azure: values come from the App Service environment variables.
-    app.config["DB_CONFIG"] = {
-        "host": os.getenv("DB_HOST"),
-        "port": int(os.getenv("DB_PORT", "3306")),
-        "user": os.getenv("DB_USER"),
-        "password": os.getenv("DB_PASSWORD"),
-        "database": os.getenv("DB_NAME", "fittau"),
-    }
-    app.config["DB_TIME_ZONE"] = os.getenv("DB_TIME_ZONE", "+02:00")  # Israel winter time
-    app.secret_key = os.getenv("SECRET_KEY") or os.urandom(32).hex()
-else:
-    # Local run: values come from config.py (copied from config_example.py, not uploaded to GitHub).
-    import config
-
-    app.config["DB_CONFIG"] = config.DB_CONFIG
-    app.secret_key = config.SECRET_KEY
+# config.py reads the settings from .env locally, or from the environment variables in Azure.
+app.config["DB_CONFIG"] = config.DB_CONFIG
+app.config["DB_TIME_ZONE"] = config.DB_TIME_ZONE
+app.secret_key = config.SECRET_KEY
 
 db.init_app(app)
 

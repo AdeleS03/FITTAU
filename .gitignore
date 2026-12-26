@@ -1,5 +1,4 @@
 # local settings with the MySQL password - never upload
-config.py
 .env
 
 # Python

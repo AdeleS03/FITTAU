@@ -11,7 +11,8 @@ prices and the schedule, and view reports.
 |---|---|
 | `main.py` | Routes: reads forms, checks the role on every route (GET and POST), renders pages |
 | `db.py` | The only place with SQL: connection, `query`, `query_one`, `execute`, `transaction`, one function per query |
-| `config_example.py` | Template for `config.py` (local DB password). `config.py` is not uploaded to GitHub |
+| `config.py` | Reads the settings from `.env` locally, or from environment variables in Azure. Holds no secrets |
+| `.env.example` | Template for `.env`, the local file with the DB password. `.env` is in `.gitignore` and never uploaded |
 | `create_manager.py` | Creates a manager from the terminal (managers do not register through the site) |
 | `schema.sql` | Creates the `fittau` database and its 10 tables (Part A, section 4) |
 | `seed.sql` | Starting data: 2 managers, 6 coaches, 60 trainees, 7 special types, 26 fixed slots, workouts 22.11.2026–30.01.2027, registrations, cancellations and payments |
@@ -28,7 +29,7 @@ prices and the schedule, and view reports.
    pip install -r requirements.txt
    ```
 3. In MySQL Workbench run `schema.sql` and then `seed.sql` (File > Open SQL Script, then the lightning icon).
-4. Copy `config_example.py` to `config.py` and put your MySQL password in it.
+4. Copy `.env.example` to `.env` and put your MySQL password in `DB_PASSWORD`.
 5. `python main.py` and open http://127.0.0.1:5000
 
 ## Demo accounts (from seed.sql)
@@ -64,5 +65,6 @@ Startup command:
 gunicorn --bind=0.0.0.0 --timeout 600 main:app
 ```
 
+There is no `.env` file in the cloud; `config.py` reads the same names from the App Service settings.
 In the cloud the app runs `SET time_zone = '+02:00'` on each connection so that `NOW()` and
 `CURDATE()` follow Israel time (change to `+03:00` in summer time).
