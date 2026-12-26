@@ -15,7 +15,7 @@ prices and the schedule, and view reports.
 | `.env.example` | Template for `.env`, the local file with the DB password. `.env` is in `.gitignore` and never uploaded |
 | `create_manager.py` | Creates a manager from the terminal (managers do not register through the site) |
 | `schema.sql` | Creates the `fittau` database and its 10 tables (Part A, section 4) |
-| `seed.sql` | Starting data: 2 managers, 6 coaches, 60 trainees, 7 special types, 26 fixed slots, workouts 22.11.2026–30.01.2027, registrations, cancellations and payments |
+| `seed_v2.sql` | Starting data: 2 managers, 6 coaches, 60 trainees, 7 special types, 26 fixed slots, workouts 22.11.2026–30.01.2027, registrations, cancellations and payments |
 | `sql_reports/` | The five SQL reports from Part A |
 | `templates/` | Jinja pages; all extend `layout.html` |
 | `static/` | `styles.css` (logo colors) and `logo.svg` |
@@ -28,11 +28,11 @@ prices and the schedule, and view reports.
    conda activate InformationSystem
    pip install -r requirements.txt
    ```
-3. In MySQL Workbench run `schema.sql` and then `seed.sql` (File > Open SQL Script, then the lightning icon).
+3. In MySQL Workbench run `schema.sql` and then `seed_v2.sql` (File > Open SQL Script, then the lightning icon).
 4. Copy `.env.example` to `.env` and put your MySQL password in `DB_PASSWORD`.
 5. `python main.py` and open http://127.0.0.1:5000
 
-## Demo accounts (from seed.sql)
+## Demo accounts (from seed_v2.sql)
 
 The password of every seeded account is `Fittau2027!`
 
