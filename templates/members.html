@@ -13,7 +13,7 @@
         <th>אישור</th><th>הצהרה</th><th>משולם עד</th><th>סטטוס</th></tr>
     {% for m in members %}
     <tr class="{{ '' if m.Active else 'dim' }}">
-        <td>{{ m.FullName }}</td><td>{{ m.UserID }}</td><td>{{ m.Email }}</td><td>{{ m.Phone }}</td><td>{{ m.City }}</td>
+        <td><a href="{{ url_for('member', user_id=m.UserID) }}">{{ m.FullName }}</a></td><td>{{ m.UserID }}</td><td>{{ m.Email }}</td><td>{{ m.Phone }}</td><td>{{ m.City }}</td>
         <td>{{ m.BirthDate|dmy }}</td><td>{{ m.RegisteredOn|dmy }}</td>
         <td>{{ '✓' if m.IsApproved else 'ממתין' }}</td>
         <td>{{ '✓' if m.HealthSigned else '✗' }}</td>
