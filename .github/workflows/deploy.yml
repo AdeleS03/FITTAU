@@ -1,0 +1,43 @@
+# Updates https://fittau-studio.azurewebsites.net after every push to main.
+# GitHub signs in to Azure without a password, as an identity that can manage only this website.
+# The IDs below are identifiers, not secrets.
+name: Deploy to Azure
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:     # allows running it by hand from the Actions tab
+
+permissions:
+  id-token: write        # needed for the passwordless sign-in to Azure
+  contents: read
+
+concurrency:
+  group: deploy          # one deployment at a time
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Check that the Python files have no syntax errors
+        run: python3 -m py_compile main.py db.py config.py create_manager.py
+
+      - name: Sign in to Azure
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}   # repository variable, set once on GitHub
+          tenant-id: 979344a5-fbc8-4de0-acaf-9bf0adab48c4
+          subscription-id: 2b9e63b1-4827-4eb2-980d-b26d8c69d4b8
+
+      - name: Upload the site
+        run: |
+          git archive --format=zip -o "$RUNNER_TEMP/site.zip" HEAD
+          az webapp deploy -g fittau -n fittau-studio --src-path "$RUNNER_TEMP/site.zip" --type zip
+
+      - name: Check that the site answers
+        run: curl --fail --silent --show-error --output /dev/null --max-time 60 --retry 5 --retry-delay 10 --retry-all-errors https://fittau-studio.azurewebsites.net/login
