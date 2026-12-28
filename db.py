@@ -521,24 +521,12 @@ def get_workout(slot_id, workout_date):
     )
 
 
-def get_free_slots(workout_date):
-    """Fixed slots on the weekday of the date that have no workout yet and have not started.
-    In MySQL DAYOFWEEK returns 1 for Sunday, exactly like Weekday in our schema."""
-    return query(
-        """
-        SELECT F.SlotID, F.SlotKind, F.StartTime
-        FROM FixedSlots AS F
-        WHERE F.Weekday = DAYOFWEEK(%s)
-          AND TIMESTAMP(%s, F.StartTime) > NOW()
-          AND NOT EXISTS (SELECT 1 FROM Workouts AS W WHERE W.SlotID = F.SlotID AND W.WorkoutDate = %s)
-        ORDER BY F.StartTime, F.SlotKind
-        """,
-        (workout_date, workout_date, workout_date),
-    )
-
-
 def get_free_slots_between(from_date, to_date):
-    """The fixed slots on every date in the range that have no workout yet and have not started."""
+    """The fixed slots on every date in the range that have no workout yet and have not started.
+
+    Days is a list of all the dates, built by MySQL itself: it starts with from_date and keeps
+    adding one day until to_date. Each date is then matched with the slots of its weekday.
+    DAYOFWEEK returns 1 for Sunday, exactly like Weekday in our schema."""
     return query(
         """
         WITH RECURSIVE Days AS (
