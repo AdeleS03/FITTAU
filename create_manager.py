@@ -22,7 +22,7 @@ def ask(prompt, pattern=r".+"):
 
 
 def main():
-    user_id = ask("תעודת זהות (9 ספרות): ", r"\d{9}")
+    user_id = ask("תעודת זהות (9 ספרות): ", r"[0-9]{9}")
     full_name = ask("שם מלא: ")
     phone = ask("טלפון: ", r"[0-9+\- ]{7,20}")
     birth_date = date.fromisoformat(ask("תאריך לידה (YYYY-MM-DD): ", r"\d{4}-\d{2}-\d{2}"))
