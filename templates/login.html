@@ -1,7 +1,9 @@
 {% extends "layout.html" %}
 {% block title %}התחברות{% endblock %}
+{% block page_class %}auth{% endblock %}
 {% block content %}
-<div class="card" style="max-width: 460px">
+<div class="auth-card login">
+<a class="big-logo" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='logo-large.svg') }}" alt="FITTAU, לדף הבית"></a>
     <h1>התחברות</h1>
     <form class="stack" method="post">
         <div><label for="email">דוא״ל</label>

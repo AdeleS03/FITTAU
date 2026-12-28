@@ -3,52 +3,54 @@
 {% block content %}
 <h1>המנוי שלי</h1>
 
-{% if not trainee.IsApproved %}
-    <div class="flash info">הרישום שלך ממתין לאישור מנהל. לאחר האישור תוכל/י לרכוש מנוי ולהירשם לאימונים.</div>
-{% endif %}
+<div class="pass">
+    <div class="pass-main">
+        {% if valid %}<h2>המנוי שלך בתוקף</h2>
+        {% elif not trainee.IsApproved %}<h2>ממתין לאישור מנהל</h2>
+        {% elif current %}<h2>נשאר רק לחתום על הצהרת בריאות</h2>
+        <p class="pass-note" style="margin-bottom: 18px">שילמת על המנוי, ואחרי החתימה אפשר יהיה להירשם לאימונים.</p>
+        {% else %}<h2>אין לך מנוי פעיל</h2>{% endif %}
 
-<div class="cards">
-    <div class="stat">
-        <div class="label">סטטוס</div>
-        {% if valid %}<div class="num" style="color: var(--ok)">מנוי בתוקף</div>
-        {% elif not trainee.IsApproved %}<div class="num" style="color: var(--warn)">ממתין לאישור</div>
-        {% else %}<div class="num" style="color: var(--err)">אין מנוי בתוקף</div>{% endif %}
-    </div>
-    <div class="stat">
-        <div class="label">התקופה הנוכחית</div>
-        {% if current %}<div class="num" style="font-size: 1.2rem">{{ current.StartDate|dmy }} – {{ current.EndDate|dmy }}</div>
-        <div class="label">{{ 'חודשי' if current.PlanName == 'MONTHLY' else 'שנתי' }}</div>
-        {% else %}<div class="num" style="font-size: 1.2rem">—</div>{% endif %}
-    </div>
-    <div class="stat">
-        <div class="label">משולם עד</div>
-        <div class="num" style="font-size: 1.2rem">{{ last_end|dmy if last_end else '—' }}</div>
-    </div>
-    <div class="stat">
-        <div class="label">הצהרת בריאות</div>
-        <div class="num" style="font-size: 1.2rem">
-            {% if trainee.HealthSigned %}<span class="badge ok">חתומה</span>{% else %}<span class="badge err">לא חתומה</span>{% endif %}
+        {% if current %}
+        {% set today = current.StartDate.today() %}
+        {% set total = (current.EndDate - current.StartDate).days + 1 %}
+        {% set left = (current.EndDate - today).days + 1 %}
+        <p class="pass-left">{{ 'מנוי חודשי' if current.PlanName == 'MONTHLY' else 'מנוי שנתי' }},
+            {% if left == 1 %}היום הוא היום האחרון{% else %}נשארו <strong>{{ left }}</strong> ימים{% endif %}</p>
+        <div class="period">
+            <div class="period-bar"><div style="width: {{ ((total - left) / total * 100)|round(1) }}%"></div></div>
+            <div class="period-ends">
+                <div><span>התחיל</span>{{ current.StartDate|dmy }}</div>
+                <div><span>מסתיים</span>{{ current.EndDate|dmy }}</div>
+            </div>
         </div>
+        {% if last_end and last_end > current.EndDate %}
+        <p class="muted">חידשת מראש: המנוי משולם עד {{ last_end|dmy }}.</p>
+        {% endif %}
+        {% elif trainee.IsApproved %}
+        <p><a class="btn" href="{{ url_for('purchase') }}">רכישת מנוי</a></p>
+        {% else %}
+        <p class="pass-note">אחרי שמנהל הסטודיו יאשר את הרישום, אפשר יהיה לרכוש מנוי ולהירשם לאימונים.</p>
+        {% endif %}
+
+        {% if trainee.HealthSigned %}
+        <div class="health signed"><span class="tick" aria-hidden="true">✓</span>הצהרת בריאות חתומה</div>
+        {% elif not current %}
+        <a class="health missing" href="#health"><span class="tick" aria-hidden="true">!</span>הצהרת בריאות עוד לא נחתמה. <u>לחתימה</u></a>
+        {% endif %}
     </div>
 </div>
 
 {% if not trainee.HealthSigned %}
-<div class="card">
+<div class="card" id="health">
     <h2 style="margin-top: 0">חתימה על הצהרת בריאות</h2>
-    <p class="muted">בלי הצהרה חתומה המנוי אינו בתוקף, גם אם שולם.</p>
+    {% if not current %}<p class="muted">בלי הצהרה חתומה אי אפשר להירשם לאימונים, גם אחרי רכישת מנוי.</p>{% endif %}
     <form method="post" action="{{ url_for('health') }}" class="stack">
         {% include "health_text.html" %}
         <label class="check"><input type="checkbox" name="agree" required> קראתי ואני מאשר/ת</label>
         <div><button class="btn" type="submit">חתימה</button></div>
     </form>
 </div>
-{% endif %}
-
-{% if trainee.IsApproved %}
-<p>
-    <a class="btn" href="{{ url_for('purchase') }}">רכישת מנוי</a>
-    {% if valid %}<a class="btn secondary" href="{{ url_for('schedule') }}">ללוח האימונים</a>{% endif %}
-</p>
 {% endif %}
 
 <h2>היסטוריית רכישות</h2>

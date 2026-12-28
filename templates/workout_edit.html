@@ -41,7 +41,7 @@
         {% endif %}
         <p class="muted">ההחלפה נשמרת עם שמך כמנהל/ת שביצע/ה את השיבוץ. ההרשמות לאימון נשארות.</p>
         <div><button class="btn" type="submit">שמירה</button>
-            <a class="btn secondary" href="{{ url_for('manager_workouts', **{'from': workout.WorkoutDate.isoformat()}) }}">חזרה</a></div>
+            <a class="btn secondary" href="{{ url_for('manager_workouts', day=workout.WorkoutDate.isoformat()) }}">חזרה</a></div>
     </form>
     {% else %}
     <p class="muted">האימון כבר התחיל ולכן אי אפשר לערוך אותו.</p>

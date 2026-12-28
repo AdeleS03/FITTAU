@@ -2,9 +2,13 @@
 {% block title %}סוגי אימון מיוחדים{% endblock %}
 {% block content %}
 <h1>סוגי אימון מיוחדים</h1>
-<p class="muted">קושי 1–5, קיבולת 1–20, מחיר גדול מאפס. אפשר להקטין קיבולת רק אם אין אימון עתידי מהסוג עם יותר נרשמים מהקיבולת החדשה.</p>
-<div class="table-wrap"><table>
-    <tr><th>שם</th><th>קושי</th><th>קיבולת</th><th>מחיר להרשמה בתשלום</th><th>מאמנים מוסמכים</th><th></th></tr>
+<dl class="explain">
+    <div><dt>קושי</dt><dd>מ-1 (קל) עד 5 (קשה).</dd></div>
+    <div><dt>מספר מקומות</dt><dd>מ-1 עד 20, לכל האימונים מאותו סוג. אי אפשר להקטין מתחת למספר שכבר נרשם לאימון עתידי.</dd></div>
+    <div><dt>מחיר</dt><dd>התשלום על אימון מיוחד נוסף, אחרי שני האימונים החינמיים באותו חודש.</dd></div>
+</dl>
+<div class="table-wrap"><table class="types">
+    <tr><th>שם</th><th>קושי</th><th>מספר מקומות</th><th>מחיר (₪)</th><th>מאמנים מוסמכים</th><th></th></tr>
     {% for t in types %}
     {% set f = 'type' ~ t.TypeID %}
     <tr>
@@ -12,7 +16,10 @@
         <td><input form="{{ f }}" type="number" name="difficulty" min="1" max="5" value="{{ t.Difficulty }}" style="width: 70px" required></td>
         <td><input form="{{ f }}" type="number" name="capacity" min="1" max="20" value="{{ t.Capacity }}" style="width: 70px" required></td>
         <td><input form="{{ f }}" type="number" name="price" min="0.01" step="0.01" value="{{ t.CurrentPrice }}" style="width: 100px" required></td>
-        <td>{% if t.ActiveCoaches %}{{ t.ActiveCoaches }}{% else %}<span class="badge warn">אין, לא ניתן לקבוע</span>{% endif %}</td>
+        <td class="certified">{% if t.ActiveCoaches %}{{ t.ActiveCoaches }}
+            {% if pairs is defined %}<span>{{ pairs|selectattr('TypeID', 'equalto', t.TypeID)|map(attribute='FullName')|join(', ') }}</span>{% endif %}
+            {% else %}<span class="badge warn">אין מאמן מוסמך</span>
+            <span>אי אפשר לקבוע אימון כזה.</span><span><a href="{{ url_for('certifications') }}">להוספת הסמכה</a></span>{% endif %}</td>
         <td><form id="{{ f }}" method="post" class="inline">
             <input type="hidden" name="type_id" value="{{ t.TypeID }}">
             <button class="btn small" type="submit">שמירה</button></form></td>
@@ -25,8 +32,8 @@
     <form method="post" class="toolbar">
         <div><label>שם</label><input type="text" name="name" maxlength="100" required></div>
         <div><label>קושי (1–5)</label><input type="number" name="difficulty" min="1" max="5" required></div>
-        <div><label>קיבולת (1–20)</label><input type="number" name="capacity" min="1" max="20" required></div>
-        <div><label>מחיר</label><input type="number" name="price" min="0.01" step="0.01" required></div>
+        <div><label>מספר מקומות (1–20)</label><input type="number" name="capacity" min="1" max="20" required></div>
+        <div><label>מחיר (₪)</label><input type="number" name="price" min="0.01" step="0.01" required></div>
         <div><button class="btn" type="submit">הוספה</button></div>
     </form>
 </div>
