@@ -32,6 +32,7 @@
             <div><dt>אישור מנהל</dt><dd>{{ '✓ אושר/ה' if m.IsApproved else 'ממתין/ה' }}</dd></div>
             <div><dt>הצהרת בריאות</dt><dd>{{ '✓ חתומה' if m.HealthSigned else 'לא חתומה' }}</dd></div>
         </dl>
+        <p class="member-more"><a href="{{ url_for('member', user_id=m.UserID) }}">כתובת והיסטוריית רכישות</a></p>
     </details>
     {% endfor %}
 </div>
