@@ -92,12 +92,13 @@ def text_field(name, max_length, required=True):
 
 
 def int_field(name, low, high, label):
+    """A whole number in a range. The messages are in the feminine, like the labels: דרגת הקושי, הקיבולת."""
     try:
         value = int(request.form.get(name, ""))
     except ValueError:
-        raise ValueError(f"{label} חייב להיות מספר שלם.")
+        raise ValueError(f"{label} חייבת להיות מספר שלם.")
     if not low <= value <= high:
-        raise ValueError(f"{label} חייב להיות בין {low} ל-{high}.")
+        raise ValueError(f"{label} חייבת להיות בין {low} ל-{high}.")
     return value
 
 
@@ -105,6 +106,8 @@ def money_field(name, label, must_be_positive):
     try:
         value = Decimal(request.form.get(name, "")).quantize(Decimal("0.01"))
     except InvalidOperation:
+        raise ValueError(f"{label} חייב להיות מספר.")
+    if not value.is_finite():  # Decimal also accepts the text "NaN"
         raise ValueError(f"{label} חייב להיות מספר.")
     if value < 0 or (must_be_positive and value == 0) or value >= Decimal("100000000"):
         raise ValueError(f"{label} חייב להיות {'גדול מאפס' if must_be_positive else 'אי-שלילי'}.")
@@ -120,9 +123,34 @@ def date_field(name, source=None):
 
 def id_field(name):
     value = request.form.get(name, "").strip()
-    if not re.fullmatch(r"\d{9}", value):
+    if not re.fullmatch(r"[0-9]{9}", value):
         raise ValueError("תעודת זהות חייבת להכיל 9 ספרות.")
     return value
+
+
+def phone_field():
+    value = text_field("phone", 20)
+    if not re.fullmatch(r"[0-9+\- ]{7,20}", value):
+        raise ValueError("מספר הטלפון אינו תקין.")
+    return value
+
+
+def key_number(value, message):
+    """A numeric key (slot or type) that arrived from a form. The message is shown if it is not a number."""
+    try:
+        return int(value)
+    except ValueError:
+        raise db.RuleError(message)
+
+
+def coach_choice():
+    """Reads the coach list of a workout form and returns (type_id, coach_id).
+    The value is a coach ID, or "typeID|coachID" when the special type is chosen too."""
+    choice = request.form.get("choice", "")
+    if "|" not in choice:
+        return None, choice
+    type_part, coach_id = choice.split("|", 1)
+    return key_number(type_part, "סוג האימון לא נמצא."), coach_id
 
 
 def workout_key():
@@ -159,9 +187,7 @@ def register():
     try:
         user_id = id_field("user_id")
         full_name = text_field("full_name", 100)
-        phone = text_field("phone", 20)
-        if not re.fullmatch(r"[0-9+\- ]{7,20}", phone):
-            raise ValueError("מספר הטלפון אינו תקין.")
+        phone = phone_field()
         birth_date = date_field("birth_date")
         if birth_date >= date.today() or birth_date.year < 1900:
             raise ValueError("תאריך הלידה אינו תקין.")
@@ -287,9 +313,9 @@ def book():
     confirmed_price = None
     if request.form.get("confirm") == "1":
         try:
-            confirmed_price = Decimal(request.form.get("shown_price", ""))
-        except InvalidOperation:
-            confirmed_price = None
+            confirmed_price = money_field("shown_price", "המחיר", must_be_positive=True)
+        except ValueError:
+            confirmed_price = None  # the confirmation page will be shown again
     try:
         slot_id, workout_date = workout_key()
         result = db.book_workout(session["user_id"], slot_id, workout_date, confirmed_price)
@@ -364,6 +390,19 @@ def members():
     return render_template("members.html", members=rows, show=show)
 
 
+@app.route("/manager/members/<user_id>")
+def member(user_id):
+    """One trainee's full details, with the plan, period and amount paid of every purchase."""
+    if not is_manager():
+        return redirect(url_for("login"))
+    trainee = db.get_trainee(user_id)
+    if trainee is None:
+        flash("המתאמן לא נמצא.", "error")
+        return redirect(url_for("members"))
+    return render_template("member.html", trainee=trainee, valid=db.has_valid_membership(user_id),
+                           purchases=db.get_purchases(user_id))
+
+
 @app.route("/manager/plans", methods=["GET", "POST"])
 def plans():
     if not is_manager():
@@ -393,7 +432,7 @@ def types():
             price = money_field("price", "המחיר", must_be_positive=True)
             type_id = request.form.get("type_id")
             if type_id:
-                db.update_type(int(type_id), name, difficulty, capacity, price)
+                db.update_type(key_number(type_id, "סוג האימון לא נמצא."), name, difficulty, capacity, price)
                 flash("סוג האימון עודכן.", "success")
             else:
                 db.add_type(name, difficulty, capacity, price)
@@ -416,7 +455,7 @@ def coaches():
             else:
                 coach_id = id_field("coach_id")
                 full_name = text_field("full_name", 100)
-                phone = text_field("phone", 20)
+                phone = phone_field()
                 birth_date = date_field("birth_date")
                 if birth_date >= date.today():
                     raise ValueError("תאריך הלידה אינו תקין.")
@@ -438,7 +477,7 @@ def certifications():
     if request.method == "POST":
         try:
             coach_id = request.form.get("coach_id", "")
-            type_id = int(request.form.get("type_id", "0"))
+            type_id = key_number(request.form.get("type_id", ""), "יש לבחור סוג אימון.")
             if request.form.get("action") == "remove":
                 db.remove_certification(coach_id, type_id)
                 flash("ההסמכה הוסרה.", "success")
@@ -463,14 +502,8 @@ def manager_schedule():
     if request.method == "POST":
         try:
             workout_date = date_field("workout_date")
-            slot_id = int(request.form.get("slot_id", "0"))
-            choice = request.form.get("choice", "")
-            # Regular slot: the value is a coach ID. Special slot: "typeID|coachID".
-            if "|" in choice:
-                type_part, coach_id = choice.split("|", 1)
-                type_id = int(type_part)
-            else:
-                type_id, coach_id = None, choice
+            slot_id = key_number(request.form.get("slot_id", ""), "המועד הקבוע לא נמצא.")
+            type_id, coach_id = coach_choice()
             db.schedule_workout(slot_id, workout_date, coach_id, type_id, session["user_id"])
             flash("האימון נקבע.", "success")
         except (ValueError, db.RuleError) as error:
@@ -530,13 +563,9 @@ def edit_workout():
 
     if request.method == "POST":
         try:
-            choice = request.form.get("choice", "")
-            if "|" in choice:
-                type_part, coach_id = choice.split("|", 1)
-                type_id = int(type_part)
-            else:
-                coach_id = choice
-                type_id = int(request.form["current_type"]) if request.form.get("current_type") else None
+            type_id, coach_id = coach_choice()
+            if type_id is None and request.form.get("current_type"):  # only the coach is replaced
+                type_id = key_number(request.form["current_type"], "סוג האימון לא נמצא.")
             db.update_workout(slot_id, workout_date, coach_id, type_id, session["user_id"])
             flash("האימון עודכן. ההרשמות נשארו בתוקף.", "success")
             return redirect(url_for("manager_workouts", day=workout_date.isoformat()))

@@ -118,15 +118,21 @@ def add_trainee(user_id, full_name, phone, birth_date, email, password_hash,
             raise RuleError("כתובת הדוא״ל כבר רשומה במערכת.")
         if user_id_taken(user_id):
             raise RuleError("תעודת הזהות כבר רשומה במערכת.")
-        execute(
-            """
-            INSERT INTO Trainees (UserID, FullName, Phone, BirthDate, Email, PasswordHash,
-                                  City, Street, HouseNumber, RegisteredOn, HealthSigned, IsApproved)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, CURDATE(), %s, FALSE)
-            """,
-            (user_id, full_name, phone, birth_date, email, password_hash,
-             city, street, house_number, health_signed),
-        )
+        try:
+            execute(
+                """
+                INSERT INTO Trainees (UserID, FullName, Phone, BirthDate, Email, PasswordHash,
+                                      City, Street, HouseNumber, RegisteredOn, HealthSigned, IsApproved)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, CURDATE(), %s, FALSE)
+                """,
+                (user_id, full_name, phone, birth_date, email, password_hash,
+                 city, street, house_number, health_signed),
+            )
+        except IntegrityError as error:
+            # The same form was sent twice at the same moment, so both passed the checks above.
+            if error.errno == errorcode.ER_DUP_ENTRY:
+                raise RuleError("תעודת הזהות או כתובת הדוא״ל כבר רשומות במערכת.")
+            raise
 
 
 def add_manager(user_id, full_name, phone, birth_date, email, password_hash):
@@ -256,6 +262,33 @@ def has_valid_membership(trainee_id):
         (trainee_id,),
     )
     return row is not None
+
+
+def check_membership_now(trainee_id):
+    """Raises RuleError with the exact reason when the membership is not valid at this moment."""
+    if has_valid_membership(trainee_id):
+        return
+    trainee = get_trainee(trainee_id)
+    if trainee is None or not trainee["IsApproved"]:
+        raise RuleError("הרישום שלך עדיין ממתין לאישור מנהל.")
+    if not trainee["HealthSigned"]:
+        raise RuleError("המנוי אינו בתוקף, כי הצהרת הבריאות עדיין לא נחתמה.")
+    raise RuleError("אין לך מנוי בתוקף. יש לרכוש מנוי.")
+
+
+def check_membership_covers(trainee_id, workout_date):
+    """A paid period must also cover the workout date, including a period bought in advance."""
+    covered = query_one(
+        f"""
+        SELECT 1
+        FROM MembershipPurchases AS P JOIN MembershipPlans AS M ON P.PlanName = M.PlanName
+        WHERE P.TraineeID = %s AND P.StartDate <= %s AND {END_DATE} >= %s
+        LIMIT 1
+        """,
+        (trainee_id, workout_date, workout_date),
+    )
+    if covered is None:
+        raise RuleError("תוקף המנוי שלך מסתיים לפני תאריך האימון.")
 
 
 def purchase_membership(trainee_id, plan_name):
@@ -651,6 +684,78 @@ def get_my_registrations(trainee_id):
     )
 
 
+def check_booking_time(slot_id, workout_date):
+    """The workout has not started, and it starts within the next 14 days."""
+    timing = query_one(
+        f"""
+        SELECT TIMESTAMP(%s, StartTime) > NOW() AS NotStarted,
+               TIMESTAMP(%s, StartTime) <= DATE_ADD(NOW(), INTERVAL {WINDOW_DAYS} DAY) AS InWindow
+        FROM FixedSlots WHERE SlotID = %s
+        """,
+        (workout_date, workout_date, slot_id),
+    )
+    if not timing["NotStarted"]:
+        raise RuleError("האימון כבר התחיל, ולכן לא ניתן להירשם אליו.")
+    if not timing["InWindow"]:
+        raise RuleError(f"ניתן להירשם רק לאימונים שמתחילים ב-{WINDOW_DAYS} הימים הקרובים.")
+
+
+def check_not_registered_before(trainee_id, slot_id, workout_date):
+    """No earlier row for this workout, even a cancelled one."""
+    previous = query_one(
+        "SELECT CancelledAt FROM Registrations WHERE TraineeID = %s AND SlotID = %s AND WorkoutDate = %s",
+        (trainee_id, slot_id, workout_date),
+    )
+    if previous is None:
+        return
+    if previous["CancelledAt"] is None:
+        raise RuleError("כבר נרשמת לאימון הזה.")
+    raise RuleError("ביטלת את ההרשמה לאימון הזה, ולכן לא ניתן להירשם אליו שוב.")
+
+
+def count_regular_in_week(trainee_id, workout_date):
+    """Active regular registrations in the workout's week (Sunday-Saturday)."""
+    return query_one(
+        """
+        SELECT COUNT(*) AS N
+        FROM Registrations AS R JOIN FixedSlots AS F ON R.SlotID = F.SlotID
+        WHERE R.TraineeID = %s AND R.CancelledAt IS NULL AND F.SlotKind = 'REGULAR'
+          AND R.WorkoutDate BETWEEN DATE_SUB(%s, INTERVAL DAYOFWEEK(%s) - 1 DAY)
+                                AND DATE_ADD(%s, INTERVAL 7 - DAYOFWEEK(%s) DAY)
+        """,
+        (trainee_id, workout_date, workout_date, workout_date, workout_date),
+    )["N"]
+
+
+def count_free_special_in_month(trainee_id, workout_date):
+    """Active special registrations without payment in the workout's calendar month."""
+    return query_one(
+        """
+        SELECT COUNT(*) AS N
+        FROM Registrations AS R JOIN FixedSlots AS F ON R.SlotID = F.SlotID
+        WHERE R.TraineeID = %s AND R.CancelledAt IS NULL AND F.SlotKind = 'SPECIAL'
+          AND R.PaidAmount = 0
+          AND YEAR(R.WorkoutDate) = YEAR(%s) AND MONTH(R.WorkoutDate) = MONTH(%s)
+        """,
+        (trainee_id, workout_date, workout_date),
+    )["N"]
+
+
+def lock_for_booking(trainee_id, slot_id, workout_date):
+    """Makes bookings that could affect each other wait in line until the transaction ends.
+
+    Trainee row: one trainee cannot pass a quota with two bookings at the same moment.
+    Workout row: two trainees cannot both take the last place.
+    """
+    query_one("SELECT 1 FROM Trainees WHERE UserID = %s FOR UPDATE", (trainee_id,))
+    workout = query_one(
+        "SELECT 1 FROM Workouts WHERE SlotID = %s AND WorkoutDate = %s FOR UPDATE",
+        (slot_id, workout_date),
+    )
+    if workout is None:
+        raise RuleError("האימון לא נמצא.")
+
+
 def book_workout(trainee_id, slot_id, workout_date, confirmed_price=None):
     """Registers a trainee to a workout. All checks run in one transaction with the INSERT.
 
@@ -662,81 +767,27 @@ def book_workout(trainee_id, slot_id, workout_date, confirmed_price=None):
     compared with the price in the table; the amount saved always comes from the table.
     """
     with transaction():
-        # Lock the workout row first, so two trainees cannot both take the last place.
-        locked = query_one(
-            "SELECT 1 FROM Workouts WHERE SlotID = %s AND WorkoutDate = %s FOR UPDATE",
-            (slot_id, workout_date),
-        )
-        if locked is None:
-            raise RuleError("האימון לא נמצא.")
+        lock_for_booking(trainee_id, slot_id, workout_date)
+        check_membership_now(trainee_id)
+        check_booking_time(slot_id, workout_date)
+        check_membership_covers(trainee_id, workout_date)
+        check_not_registered_before(trainee_id, slot_id, workout_date)
 
-        # 1. Valid membership at the moment of the action (Part A, assumption 7).
-        if not has_valid_membership(trainee_id):
-            raise RuleError("אין לך מנוי בתוקף. יש לרכוש מנוי ולחתום על הצהרת בריאות.")
-
-        # 2. The workout has not started and starts within the registration window.
         workout = get_workout(slot_id, workout_date)
-        timing = query_one(
-            f"""
-            SELECT TIMESTAMP(%s, StartTime) > NOW() AS NotStarted,
-                   TIMESTAMP(%s, StartTime) <= DATE_ADD(NOW(), INTERVAL {WINDOW_DAYS} DAY) AS InWindow
-            FROM FixedSlots WHERE SlotID = %s
-            """,
-            (workout_date, workout_date, slot_id),
-        )
-        if not timing["NotStarted"]:
-            raise RuleError("האימון כבר התחיל, ולכן לא ניתן להירשם אליו.")
-        if not timing["InWindow"]:
-            raise RuleError(f"ניתן להירשם רק לאימונים שמתחילים ב-{WINDOW_DAYS} הימים הקרובים.")
-
-        # 3. No earlier row for this workout, even a cancelled one.
-        previous = query_one(
-            "SELECT CancelledAt FROM Registrations WHERE TraineeID = %s AND SlotID = %s AND WorkoutDate = %s",
-            (trainee_id, slot_id, workout_date),
-        )
-        if previous is not None:
-            if previous["CancelledAt"] is None:
-                raise RuleError("כבר נרשמת לאימון הזה.")
-            raise RuleError("ביטלת את ההרשמה לאימון הזה, ולכן לא ניתן להירשם אליו שוב.")
-
-        # 4. A place is left.
         if workout["FreePlaces"] <= 0:
             raise RuleError("האימון מלא.")
 
         price = 0
         if workout["SlotKind"] == "REGULAR":
-            # 5. Fewer than 3 active regular registrations in the workout's week (Sunday-Saturday).
-            week_count = query_one(
-                """
-                SELECT COUNT(*) AS N
-                FROM Registrations AS R JOIN FixedSlots AS F ON R.SlotID = F.SlotID
-                WHERE R.TraineeID = %s AND R.CancelledAt IS NULL AND F.SlotKind = 'REGULAR'
-                  AND R.WorkoutDate BETWEEN DATE_SUB(%s, INTERVAL DAYOFWEEK(%s) - 1 DAY)
-                                        AND DATE_ADD(%s, INTERVAL 7 - DAYOFWEEK(%s) DAY)
-                """,
-                (trainee_id, workout_date, workout_date, workout_date, workout_date),
-            )["N"]
-            if week_count >= WEEKLY_REGULAR_LIMIT:
+            if count_regular_in_week(trainee_id, workout_date) >= WEEKLY_REGULAR_LIMIT:
                 raise RuleError(
                     f"כבר יש לך {WEEKLY_REGULAR_LIMIT} הרשמות פעילות לאימונים רגילים בשבוע הזה (ראשון עד שבת)."
                 )
-        else:
-            # 6. Fewer than 2 active free special registrations in the workout's month, otherwise pay.
-            free_count = query_one(
-                """
-                SELECT COUNT(*) AS N
-                FROM Registrations AS R JOIN FixedSlots AS F ON R.SlotID = F.SlotID
-                WHERE R.TraineeID = %s AND R.CancelledAt IS NULL AND F.SlotKind = 'SPECIAL'
-                  AND R.PaidAmount = 0
-                  AND YEAR(R.WorkoutDate) = YEAR(%s) AND MONTH(R.WorkoutDate) = MONTH(%s)
-                """,
-                (trainee_id, workout_date, workout_date),
-            )["N"]
-            if free_count >= FREE_SPECIAL_PER_MONTH:
-                price = workout["CurrentPrice"]
-                # Ask again if the trainee did not confirm, or confirmed a price that has since changed.
-                if confirmed_price is None or confirmed_price != price:
-                    return {"needs_confirmation": True, "price": price, "workout": workout}
+        elif count_free_special_in_month(trainee_id, workout_date) >= FREE_SPECIAL_PER_MONTH:
+            price = workout["CurrentPrice"]
+            # Ask again if the trainee did not confirm, or confirmed a price that has since changed.
+            if confirmed_price is None or confirmed_price != price:
+                return {"needs_confirmation": True, "price": price, "workout": workout}
 
         execute(
             """
@@ -750,21 +801,29 @@ def book_workout(trainee_id, slot_id, workout_date, confirmed_price=None):
 
 def cancel_registration(trainee_id, slot_id, workout_date):
     """Cancelling is an UPDATE of CancelledAt, allowed only before the workout starts
-    and while the membership is valid (Part A, assumption 7). Payments are not refunded."""
+    and while the membership is valid. Payments are not refunded."""
     with transaction():
-        if not has_valid_membership(trainee_id):
-            raise RuleError("ביטול אפשרי רק כשהמנוי בתוקף.")
-        changed = execute(
+        registration = query_one(
             """
-            UPDATE Registrations AS R JOIN FixedSlots AS F ON R.SlotID = F.SlotID
-            SET R.CancelledAt = NOW()
+            SELECT R.CancelledAt, TIMESTAMP(R.WorkoutDate, F.StartTime) > NOW() AS IsFuture
+            FROM Registrations AS R JOIN FixedSlots AS F ON R.SlotID = F.SlotID
             WHERE R.TraineeID = %s AND R.SlotID = %s AND R.WorkoutDate = %s
-              AND R.CancelledAt IS NULL AND TIMESTAMP(R.WorkoutDate, F.StartTime) > NOW()
+            FOR UPDATE
             """,
             (trainee_id, slot_id, workout_date),
         )
-        if changed == 0:
-            raise RuleError("לא ניתן לבטל: ההרשמה לא נמצאה, כבר בוטלה, או שהאימון כבר התחיל.")
+        if registration is None:
+            raise RuleError("ההרשמה לא נמצאה.")
+        if registration["CancelledAt"] is not None:
+            raise RuleError("ההרשמה הזאת כבר בוטלה.")
+        if not registration["IsFuture"]:
+            raise RuleError("האימון כבר התחיל, ולכן לא ניתן לבטל את ההרשמה.")
+        if not has_valid_membership(trainee_id):
+            raise RuleError("ביטול אפשרי רק כשהמנוי בתוקף.")
+        execute(
+            "UPDATE Registrations SET CancelledAt = NOW() WHERE TraineeID = %s AND SlotID = %s AND WorkoutDate = %s",
+            (trainee_id, slot_id, workout_date),
+        )
 
 
 # ---------------------------------------------------------------- reports

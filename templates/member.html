@@ -1,0 +1,32 @@
+{% extends "layout.html" %}
+{% block title %}פרטי מנוי{% endblock %}
+{% block content %}
+<h1>{{ trainee.FullName }}</h1>
+<div class="table-wrap"><table>
+    <tr><th>סטטוס המנוי</th><td>{% if valid %}בתוקף{% elif not trainee.IsApproved %}ממתין לאישור מנהל{% else %}לא בתוקף{% endif %}</td></tr>
+    <tr><th>הצהרת בריאות</th><td>{{ 'חתומה' if trainee.HealthSigned else 'לא חתומה' }}</td></tr>
+    <tr><th>תאריך רישום</th><td>{{ trainee.RegisteredOn|dmy }}</td></tr>
+    <tr><th>ת״ז</th><td>{{ trainee.UserID }}</td></tr>
+    <tr><th>דוא״ל</th><td>{{ trainee.Email }}</td></tr>
+    <tr><th>טלפון</th><td>{{ trainee.Phone }}</td></tr>
+    <tr><th>תאריך לידה</th><td>{{ trainee.BirthDate|dmy }}</td></tr>
+    <tr><th>כתובת</th><td>{{ trainee.Street }} {{ trainee.HouseNumber }}, {{ trainee.City }}</td></tr>
+</table></div>
+
+<h2>רכישות מנוי</h2>
+{% if purchases %}
+<div class="table-wrap"><table>
+    <tr><th>מסלול</th><th>נרכש ב-</th><th>מתחיל</th><th>מסתיים</th><th class="num">שולם</th></tr>
+    {% for p in purchases %}
+    <tr>
+        <td>{{ 'חודשי' if p.PlanName == 'MONTHLY' else 'שנתי' }}</td>
+        <td>{{ p.PurchasedAt|dmyhm }}</td>
+        <td>{{ p.StartDate|dmy }}</td>
+        <td>{{ p.EndDate|dmy }}</td>
+        <td class="num">{{ p.PaidAmount|money }}</td>
+    </tr>
+    {% endfor %}
+</table></div>
+{% else %}<p class="muted">עדיין לא נרכש מנוי.</p>{% endif %}
+<p><a href="{{ url_for('members') }}">חזרה לכל המנויים</a></p>
+{% endblock %}

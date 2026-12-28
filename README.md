@@ -49,13 +49,18 @@ All the rules run on the server, in `db.py`, inside one transaction with the INS
 
 * **Valid membership** = approved + health declaration signed + a paid period covering today (`has_valid_membership`).
 * **Purchase** starts today, or the day after the last purchased period ends. The price comes from `MembershipPlans`, never from the form.
-* **Booking** (`book_workout`): valid membership; the workout has not started and starts within 14 days; no earlier row for the same workout (even a cancelled one); a free place (20, or the type's capacity); fewer than 3 active regular registrations in the Sunday–Saturday week; for special workouts, fewer than 2 free active registrations in the workout's month, otherwise the price is shown and must be confirmed. The workout row is locked with `SELECT … FOR UPDATE` so two trainees cannot take the last place.
+* **Booking** (`book_workout`): valid membership; a paid period covers the workout date (a renewal bought in advance counts); the workout has not started and starts within 14 days; no earlier row for the same workout (even a cancelled one); a free place (20, or the type's capacity); fewer than 3 active regular registrations in the Sunday–Saturday week; for special workouts, fewer than 2 free active registrations in the workout's month, otherwise the price is shown and must be confirmed. The trainee and workout rows are locked with `SELECT … FOR UPDATE`, so two bookings at the same moment cannot pass a quota or take the same last place.
 * **Cancel** is an UPDATE of `CancelledAt`, only before the workout starts and while the membership is valid. Paid amounts are not refunded.
 * **Coaches** are removed with an UPDATE of `RemovedAt`. A certification cannot be removed while the coach has a future workout of that type.
 * **Scheduling**: the date's weekday must match the slot, the date must be in the future, the coach must be active (and certified for special workouts). Editing saves the manager who made the change; the special type changes only while there are no active registrations.
 * **Capacity** of a special type can shrink only if no future workout of the type has more active registrations than the new capacity.
 
 ## Deployment (Azure App Service + Azure Database for MySQL)
+
+Live site: https://fittau-studio.azurewebsites.net
+
+Every push to `main` updates the live site automatically (`.github/workflows/deploy.yml`; progress is in the
+repository's Actions tab). Database changes are not deployed: run SQL on the Azure server separately.
 
 Environment variables on the App Service: `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME=fittau`,
 `SECRET_KEY` (a long random string), `TZ=Asia/Jerusalem`, `SCM_DO_BUILD_DURING_DEPLOYMENT=1`.
