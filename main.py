@@ -275,6 +275,8 @@ def schedule():
         "schedule.html",
         workouts=db.get_window_workouts(),
         status=db.get_trainee_registration_status(trainee_id),
+        free_used=db.get_free_specials_used(trainee_id),
+        free_per_month=db.FREE_SPECIAL_PER_MONTH,
     )
 
 
@@ -399,7 +401,7 @@ def types():
         except (ValueError, db.RuleError) as error:
             flash(str(error), "error")
         return redirect(url_for("types"))
-    return render_template("types.html", types=db.get_types())
+    return render_template("types.html", types=db.get_types(), pairs=db.get_certified_pairs())
 
 
 @app.route("/manager/coaches", methods=["GET", "POST"])
@@ -474,7 +476,7 @@ def manager_schedule():
         except (ValueError, db.RuleError) as error:
             flash(str(error), "error")
             workout_date = request.form.get("workout_date", "")
-        return redirect(url_for("manager_schedule", date=str(workout_date)))
+        return redirect(url_for("manager_workouts", day=str(workout_date)))
 
     chosen = None
     free_slots = []
@@ -491,17 +493,27 @@ def manager_schedule():
 
 @app.route("/manager/workouts")
 def manager_workouts():
+    """A month calendar. The chosen day shows its workouts and the fixed slots that are still free."""
     if not is_manager():
         return redirect(url_for("login"))
     try:
-        from_date = date.fromisoformat(request.args.get("from", "")) if request.args.get("from") else date.today()
-        to_date = date.fromisoformat(request.args.get("to", "")) if request.args.get("to") else from_date + timedelta(days=13)
+        chosen = date.fromisoformat(request.args.get("day", ""))
+        if not 2000 <= chosen.year <= 2100:
+            raise ValueError
     except ValueError:
-        from_date, to_date = date.today(), date.today() + timedelta(days=13)
-    if to_date < from_date:
-        to_date = from_date
-    return render_template("manager_workouts.html", workouts=db.get_workouts_between(from_date, to_date),
-                           from_date=from_date, to_date=to_date)
+        chosen = date.today()
+    first = chosen.replace(day=1)
+    next_month = (first + timedelta(days=31)).replace(day=1)
+    last = next_month - timedelta(days=1)
+    # The calendar shows whole weeks, from Sunday to Saturday.
+    start = first - timedelta(days=first.isoweekday() % 7)
+    end = last + timedelta(days=6 - last.isoweekday() % 7)
+    return render_template("manager_workouts.html", chosen=chosen, today=date.today(),
+                           days=[start + timedelta(days=n) for n in range((end - start).days + 1)],
+                           previous_month=(first - timedelta(days=1)).replace(day=1), next_month=next_month,
+                           workouts=db.get_workouts_between(start, end),
+                           free_slots=db.get_free_slots_between(start, end),
+                           coaches=db.get_active_coaches(), pairs=db.get_certified_pairs())
 
 
 @app.route("/manager/workouts/edit", methods=["GET", "POST"])
@@ -527,7 +539,7 @@ def edit_workout():
                 type_id = int(request.form["current_type"]) if request.form.get("current_type") else None
             db.update_workout(slot_id, workout_date, coach_id, type_id, session["user_id"])
             flash("האימון עודכן. ההרשמות נשארו בתוקף.", "success")
-            return redirect(url_for("manager_workouts", **{"from": workout_date.isoformat()}))
+            return redirect(url_for("manager_workouts", day=workout_date.isoformat()))
         except (ValueError, db.RuleError) as error:
             flash(str(error), "error")
 

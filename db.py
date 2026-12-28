@@ -504,6 +504,26 @@ def get_free_slots(workout_date):
     )
 
 
+def get_free_slots_between(from_date, to_date):
+    """The fixed slots on every date in the range that have no workout yet and have not started."""
+    return query(
+        """
+        WITH RECURSIVE Days AS (
+            SELECT CAST(%s AS DATE) AS WorkoutDate
+            UNION ALL
+            SELECT DATE_ADD(WorkoutDate, INTERVAL 1 DAY) FROM Days WHERE WorkoutDate < %s
+        )
+        SELECT D.WorkoutDate, F.SlotID, F.SlotKind, F.StartTime, ADDTIME(F.StartTime, '01:00:00') AS EndTime
+        FROM Days AS D JOIN FixedSlots AS F ON F.Weekday = DAYOFWEEK(D.WorkoutDate)
+        WHERE TIMESTAMP(D.WorkoutDate, F.StartTime) > NOW()
+          AND NOT EXISTS (SELECT 1 FROM Workouts AS W
+                          WHERE W.SlotID = F.SlotID AND W.WorkoutDate = D.WorkoutDate)
+        ORDER BY D.WorkoutDate, F.StartTime
+        """,
+        (from_date, to_date),
+    )
+
+
 def _check_coach_for_workout(coach_id, slot_kind, type_id):
     """Coach must be active; for a special workout also certified for the type."""
     coach = query_one("SELECT RemovedAt FROM Coaches WHERE CoachID = %s", (coach_id,))
@@ -596,6 +616,20 @@ def get_trainee_registration_status(trainee_id):
     """{(SlotID, WorkoutDate): 'active' or 'cancelled'} for all of the trainee's registrations."""
     rows = query("SELECT SlotID, WorkoutDate, CancelledAt FROM Registrations WHERE TraineeID = %s", (trainee_id,))
     return {(r["SlotID"], r["WorkoutDate"]): ("cancelled" if r["CancelledAt"] else "active") for r in rows}
+
+
+def get_free_specials_used(trainee_id):
+    """{(year, month): active special registrations that did not cost money}, by the workout's month."""
+    rows = query(
+        """
+        SELECT YEAR(R.WorkoutDate) AS Y, MONTH(R.WorkoutDate) AS M, COUNT(*) AS N
+        FROM Registrations AS R JOIN FixedSlots AS F ON R.SlotID = F.SlotID
+        WHERE R.TraineeID = %s AND R.CancelledAt IS NULL AND F.SlotKind = 'SPECIAL' AND R.PaidAmount = 0
+        GROUP BY YEAR(R.WorkoutDate), MONTH(R.WorkoutDate)
+        """,
+        (trainee_id,),
+    )
+    return {(r["Y"], r["M"]): r["N"] for r in rows}
 
 
 def get_my_registrations(trainee_id):

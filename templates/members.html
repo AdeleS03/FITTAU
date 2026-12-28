@@ -2,24 +2,37 @@
 {% block title %}מנויים{% endblock %}
 {% block content %}
 <h1>פרטי מנויים</h1>
-<p>
+<div class="filters">
     <a class="btn {{ '' if show == 'all' else 'secondary' }} small" href="{{ url_for('members') }}">כולם</a>
     <a class="btn {{ '' if show == 'active' else 'secondary' }} small" href="{{ url_for('members', show='active') }}">פעילים</a>
     <a class="btn {{ '' if show == 'inactive' else 'secondary' }} small" href="{{ url_for('members', show='inactive') }}">לא פעילים</a>
-    <span class="muted">{{ members|length }} מתאמנים</span>
-</p>
-<div class="table-wrap"><table>
-    <tr><th>שם</th><th>ת״ז</th><th>דוא״ל</th><th>טלפון</th><th>עיר</th><th>תאריך לידה</th><th>נרשם/ה</th>
-        <th>אישור</th><th>הצהרה</th><th>משולם עד</th><th>סטטוס</th></tr>
+    <span class="muted">{{ members|length }} מתאמנים. לחיצה על שם מציגה את כל הפרטים.</span>
+</div>
+<div class="member-list">
+    <div class="member-row member-head" aria-hidden="true"><span>שם</span><span>טלפון</span><span>משולם עד</span><span>סטטוס</span><span></span></div>
     {% for m in members %}
-    <tr class="{{ '' if m.Active else 'dim' }}">
-        <td>{{ m.FullName }}</td><td>{{ m.UserID }}</td><td>{{ m.Email }}</td><td>{{ m.Phone }}</td><td>{{ m.City }}</td>
-        <td>{{ m.BirthDate|dmy }}</td><td>{{ m.RegisteredOn|dmy }}</td>
-        <td>{{ '✓' if m.IsApproved else 'ממתין' }}</td>
-        <td>{{ '✓' if m.HealthSigned else '✗' }}</td>
-        <td>{{ m.LastEndDate|dmy if m.LastEndDate else '—' }}</td>
-        <td>{% if m.Active %}<span class="badge ok">פעיל</span>{% elif not m.IsApproved %}<span class="badge warn">ממתין</span>{% else %}<span class="badge err">לא פעיל</span>{% endif %}</td>
-    </tr>
+    <details>
+        <summary class="member-row">
+            <strong>{{ m.FullName }}</strong>
+            <span>{{ m.Phone }}</span>
+            <span>{{ m.LastEndDate|dmy if m.LastEndDate else 'לא רכש/ה מנוי' }}</span>
+            <span>
+                {% if m.Active %}<span class="badge ok">פעיל</span>
+                {% elif not m.IsApproved %}<span class="badge warn">ממתין לאישור</span>
+                {% elif m.HasPaidPeriod and not m.HealthSigned %}<span class="badge err">חסרה הצהרת בריאות</span>
+                {% else %}<span class="badge err">אין מנוי בתוקף</span>{% endif %}
+            </span>
+        </summary>
+        <dl>
+            <div><dt>תעודת זהות</dt><dd>{{ m.UserID }}</dd></div>
+            <div><dt>דוא״ל</dt><dd>{{ m.Email }}</dd></div>
+            <div><dt>תאריך לידה</dt><dd>{{ m.BirthDate|dmy }}</dd></div>
+            <div><dt>עיר</dt><dd>{{ m.City }}</dd></div>
+            <div><dt>תאריך רישום</dt><dd>{{ m.RegisteredOn|dmy }}</dd></div>
+            <div><dt>אישור מנהל</dt><dd>{{ '✓ אושר/ה' if m.IsApproved else 'ממתין/ה' }}</dd></div>
+            <div><dt>הצהרת בריאות</dt><dd>{{ '✓ חתומה' if m.HealthSigned else 'לא חתומה' }}</dd></div>
+        </dl>
+    </details>
     {% endfor %}
-</table></div>
+</div>
 {% endblock %}

@@ -1,24 +1,77 @@
 {% extends "layout.html" %}
 {% block title %}לוח אימונים{% endblock %}
 {% block content %}
-<h1>לוח אימונים, 14 הימים הקרובים</h1>
-<p class="muted">עד 3 אימונים רגילים בשבוע (ראשון עד שבת). בכל חודש 2 אימונים מיוחדים בלי תשלום, ומעבר לכך במחיר האימון.</p>
+<h1>לוח אימונים</h1>
+<p class="muted lead">אפשר להירשם לאימונים ב-14 הימים הקרובים: עד 3 אימונים רגילים בשבוע (ראשון עד שבת), ו-2 אימונים מיוחדים חינם בכל חודש. אימון מיוחד נוסף הוא בתשלום.</p>
 {% if workouts %}
-<div class="table-wrap"><table>
-    <tr><th>תאריך</th><th>יום</th><th>שעה</th><th>סוג</th><th>אימון</th><th>קושי</th><th>מאמן/ת</th>
-        <th class="num">מקומות פנויים</th><th></th></tr>
-    {% for w in workouts %}
+{% set days = workouts|groupby('WorkoutDate') %}
+{% set months = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'] %}
+{% set first = days[0][0] %}
+{% set today = first.today() %}
+{% set last = first.fromordinal(today.toordinal() + 14) %}
+{# The chosen day comes from the link (?day=2027-01-05). Without it, the first day that has workouts is shown. #}
+{% set chosen = request.args.get('day', first.isoformat()) %}
+{% if free_used is defined %}
+<div class="free-left">
+    <h2>אימונים מיוחדים חינם</h2>
+    {% for date in ([today, last] if last.month != today.month else [today]) %}
+    {% set left = [free_per_month - free_used.get((date.year, date.month), 0), 0]|max %}
+    <div class="free-month">
+        <span class="free-dots" aria-hidden="true">{% for i in range(free_per_month) %}<i {% if i < left %}class="on"{% endif %}></i>{% endfor %}</span>
+        <div><strong>{{ months[date.month - 1] }}</strong>
+            <span>{% if left == 0 %}ניצלת את כולם. אימון נוסף בתשלום{% elif left == 1 %}נשאר 1 מתוך {{ free_per_month }}{% else %}נשארו {{ left }} מתוך {{ free_per_month }}{% endif %}</span></div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+<div class="schedule">
+<nav class="calendar" aria-label="בחירת יום">
+    <h2>{{ months[today.month - 1] }}{% if last.year != today.year %} {{ today.year }}{% endif %}{% if last.month != today.month %} – {{ months[last.month - 1] }}{% endif %} {{ last.year }}</h2>
+    <div class="calendar-grid">
+        {% for name in ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'] %}<div class="calendar-head">{{ name }}</div>{% endfor %}
+        {# From the Sunday of this week to the Saturday of the last week in the window. #}
+        {% set start = today.toordinal() - today.isoweekday() % 7 %}
+        {% set end = last.toordinal() + 6 - last.isoweekday() % 7 %}
+        {% for number in range(start, end + 1) %}
+            {% set day = first.fromordinal(number) %}
+            {% set items = workouts|selectattr('WorkoutDate', 'equalto', day)|list %}
+            {% if items %}
+            <a href="{{ url_for('schedule', day=day.isoformat()) }}" class="{{ 'chosen' if day.isoformat() == chosen }}"
+               {% if day.isoformat() == chosen %}aria-current="date"{% endif %}
+               aria-label="{{ day|weekday }} {{ day|dmy }}, {{ items|length }} אימונים">
+                {{ day.day }}
+                <span class="marks">
+                    {% if items|selectattr('SlotKind', 'equalto', 'SPECIAL')|list %}<i class="mark-special"></i>{% endif %}
+                    {% for w in items if status.get((w.SlotID, w.WorkoutDate)) == 'active' %}{% if loop.first %}<i class="mark-mine"></i>{% endif %}{% endfor %}
+                </span>
+            </a>
+            {% else %}<div class="calendar-off">{{ day.day }}</div>{% endif %}
+        {% endfor %}
+    </div>
+    <div class="calendar-legend"><span><i class="mark-special"></i>יש אימון מיוחד</span><span><i class="mark-mine"></i>נרשמת לאימון</span></div>
+    {% if chosen == 'all' %}<a class="all-days" href="{{ url_for('schedule') }}">הצגת יום אחד</a>
+    {% else %}<a class="all-days" href="{{ url_for('schedule', day='all') }}">הצגת כל הימים</a>{% endif %}
+</nav>
+<div>
+{% for day, items in days if chosen in ('all', day.isoformat()) %}
+<section class="day">
+    <h2>{{ day|weekday }}<span>{{ day|dmy }}</span></h2>
+    <div class="slots">
+    {% for w in items %}
     {% set st = status.get((w.SlotID, w.WorkoutDate)) %}
-    <tr>
-        <td>{{ w.WorkoutDate|dmy }}</td>
-        <td>{{ w.WorkoutDate|weekday }}</td>
-        <td>{{ w.StartTime|hhmm }}–{{ w.EndTime|hhmm }}</td>
-        <td>{% if w.SlotKind == 'SPECIAL' %}<span class="badge special">מיוחד</span>{% else %}<span class="badge regular">רגיל</span>{% endif %}</td>
-        <td>{{ w.TypeName or 'יוגה' }}</td>
-        <td>{% if w.Difficulty %}<span class="dots">{{ '●' * w.Difficulty }}{{ '○' * (5 - w.Difficulty) }}</span>{% endif %}</td>
-        <td>{{ w.CoachName }}</td>
-        <td class="num">{{ w.FreePlaces }} / {{ w.Capacity }}</td>
-        <td>
+    <div class="slot {{ 'special' if w.SlotKind == 'SPECIAL' }}">
+        <div class="slot-time"><strong>{{ w.StartTime|hhmm }}</strong><span>עד {{ w.EndTime|hhmm }}</span></div>
+        <div class="slot-name"><strong>{{ 'אימון מיוחד: ' ~ w.TypeName if w.SlotKind == 'SPECIAL' else 'אימון רגיל' }}</strong>
+            <span>מאמן/ת: {{ w.CoachName }}</span></div>
+        <div class="slot-kind">
+            {% if w.SlotKind == 'SPECIAL' %}<span class="level-name">קושי</span>
+            <span class="level" role="img" aria-label="{{ w.Difficulty }} מתוך 5">{% for i in range(5) %}<i {% if i < w.Difficulty %}class="on"{% endif %}></i>{% endfor %}</span>{% endif %}
+        </div>
+        <div class="slot-places">
+            <span>{{ w.FreePlaces }} מקומות פנויים מתוך {{ w.Capacity }}</span>
+            <div class="places-bar"><div style="width: {{ ((w.Capacity - w.FreePlaces) / w.Capacity * 100)|round(1) }}%"></div></div>
+        </div>
+        <div class="slot-action">
             {% if st == 'active' %}<span class="badge ok">רשום/ה</span>
             {% elif st == 'cancelled' %}<span class="badge err">בוטל</span>
             {% elif w.FreePlaces <= 0 %}<span class="badge warn">מלא</span>
@@ -29,10 +82,16 @@
                 <button class="btn small" type="submit">הרשמה</button>
             </form>
             {% endif %}
-        </td>
-    </tr>
+        </div>
+    </div>
     {% endfor %}
-</table></div>
+    </div>
+</section>
+{% else %}
+<section class="day"><p>אין אימונים ביום הזה. אפשר לבחור יום אחר בלוח.</p></section>
+{% endfor %}
+</div>
+</div>
 {% else %}
 <p class="muted">אין אימונים שנקבעו ב-14 הימים הקרובים.</p>
 {% endif %}

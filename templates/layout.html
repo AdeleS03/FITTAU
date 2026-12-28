@@ -4,38 +4,42 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}FITTAU{% endblock %} | סטודיו יוגה FITTAU</title>
-    <link rel="icon" href="{{ url_for('static', filename='logo.svg') }}">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
-<body>
+{% macro link(endpoint, text, icon='') %}
+<a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}class="active" aria-current="page"{% endif %}>
+    {%- if icon %}<svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#{{ icon }}"></use></svg>{% endif %}{{ text }}</a>
+{% endmacro %}
+<body class="{{ role or 'guest' }} {% block page_class %}{% endblock %}">
 <header class="topbar">
     <a class="logo" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='logo.svg') }}" alt="FITTAU"></a>
     <nav>
         {% if role == 'manager' %}
-            <a href="{{ url_for('manager_home') }}">אישורים</a>
-            <a href="{{ url_for('members') }}">מנויים</a>
-            <a href="{{ url_for('manager_workouts') }}">לוח אימונים</a>
-            <a href="{{ url_for('manager_schedule') }}">קביעת אימון</a>
-            <a href="{{ url_for('coaches') }}">מאמנים</a>
-            <a href="{{ url_for('certifications') }}">הסמכות</a>
-            <a href="{{ url_for('types') }}">סוגי אימון</a>
-            <a href="{{ url_for('plans') }}">מחירי מנוי</a>
-            <a href="{{ url_for('reports') }}">דוחות</a>
+            {{ link('manager_home', 'אישורים', 'approve') }}
+            {{ link('members', 'מנויים', 'members') }}
+            {{ link('manager_workouts', 'לוח אימונים', 'board') }}
+            {{ link('coaches', 'מאמנים', 'coach') }}
+            {{ link('certifications', 'הסמכות', 'cert') }}
+            {{ link('types', 'סוגי אימון', 'types') }}
+            {{ link('plans', 'מחירי מנוי', 'price') }}
+            {{ link('reports', 'דוחות', 'reports') }}
         {% elif role == 'trainee' %}
-            <a href="{{ url_for('trainee_home') }}">המנוי שלי</a>
-            <a href="{{ url_for('schedule') }}">לוח אימונים</a>
-            <a href="{{ url_for('my_workouts') }}">האימונים שלי</a>
-            <a href="{{ url_for('purchase') }}">רכישת מנוי</a>
+            {{ link('trainee_home', 'המנוי שלי') }}
+            {{ link('schedule', 'לוח אימונים') }}
+            {{ link('my_workouts', 'האימונים שלי') }}
+            {{ link('purchase', 'רכישת מנוי') }}
         {% else %}
-            <a href="{{ url_for('login') }}">התחברות</a>
-            <a href="{{ url_for('register') }}">הרשמה</a>
+            {{ link('login', 'התחברות') }}
         {% endif %}
     </nav>
     {% if role %}
-        <div class="who">שלום, {{ user_name }}{% if role == 'manager' %} (מנהל/ת){% endif %}
+        <div class="who"><span>{{ user_name }}{% if role == 'manager' %} (מנהל/ת){% endif %}</span>
             <a href="{{ url_for('logout') }}">התנתקות</a></div>
     {% endif %}
 </header>
+<div class="page">
+{% block hero %}{% endblock %}
 <main>
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% for category, message in messages %}
@@ -44,6 +48,10 @@
     {% endwith %}
     {% block content %}{% endblock %}
 </main>
-<footer>FITTAU · סטודיו יוגה · כל אימון נמשך 60 דקות</footer>
+<footer>
+    <img src="{{ url_for('static', filename='mark.svg') }}" alt="">
+    <span>FITTAU סטודיו יוגה</span>
+</footer>
+</div>
 </body>
 </html>

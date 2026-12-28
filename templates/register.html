@@ -1,9 +1,15 @@
 {% extends "layout.html" %}
 {% block title %}הרשמה{% endblock %}
+{% block page_class %}auth{% endblock %}
 {% block content %}
-<div class="card" style="max-width: 640px">
-    <h1>הרשמה למתאמנים</h1>
-    <p class="muted">לאחר ההרשמה מנהל הסטודיו יאשר את הרישום, ואז אפשר לרכוש מנוי.</p>
+<div class="auth-card register">
+<a class="big-logo" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='logo-large.svg') }}" alt="FITTAU, לדף הבית"></a>
+    <h1>הרשמה למתאמנים חדשים</h1>
+    <div class="approval">
+        <svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#approve"></use></svg>
+        <div><strong>אחרי ההרשמה צריך לחכות לאישור של מנהל הסטודיו</strong>
+            <span>רק אחרי האישור אפשר לרכוש מנוי ולהירשם לאימונים.</span></div>
+    </div>
     <form class="stack" method="post" style="max-width: none">
         <div class="grid2">
             <div><label for="full_name">שם מלא</label>
@@ -33,5 +39,6 @@
             אני מאשר/ת את הצהרת הבריאות (אפשר גם לחתום מאוחר יותר, אבל המנוי לא יהיה בתוקף בלעדיה)</label>
         <div><button class="btn" type="submit">הרשמה</button></div>
     </form>
+    <p class="muted">כבר רשומים? <a href="{{ url_for('login') }}">להתחברות</a></p>
 </div>
 {% endblock %}

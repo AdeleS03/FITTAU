@@ -1,10 +1,10 @@
 {% extends "layout.html" %}
-{% block title %}ניהול{% endblock %}
+{% block title %}אישורים{% endblock %}
 {% block content %}
-<h1>לוח מנהל</h1>
+<h1>אישורים</h1>
 <div class="cards">
     <div class="stat"><div class="num">{{ snapshot.Active }}</div><div class="label">מנויים פעילים</div></div>
-    <div class="stat"><div class="num">{{ snapshot.TotalTrainees - snapshot.Active - snapshot.Pending }}</div><div class="label">מאושרים ולא פעילים</div></div>
+    <div class="stat"><div class="num">{{ snapshot.TotalTrainees - snapshot.Active - snapshot.Pending }}</div><div class="label">אושרו, חסר מנוי או הצהרה</div></div>
     <div class="stat"><div class="num">{{ snapshot.Pending }}</div><div class="label">ממתינים לאישור</div></div>
     <div class="stat"><div class="num">{{ snapshot.FutureWorkouts }}</div><div class="label">אימונים עתידיים בלוח</div></div>
 </div>
