@@ -114,9 +114,9 @@ def money_field(name, label, must_be_positive):
     return value
 
 
-def date_field(name, source=None):
+def date_field(name):
     try:
-        return date.fromisoformat((source or request.form).get(name, ""))
+        return date.fromisoformat(request.form.get(name, ""))
     except ValueError:
         raise ValueError("תאריך לא תקין.")
 
@@ -494,34 +494,21 @@ def certifications():
                            certs=certs)
 
 
-@app.route("/manager/schedule", methods=["GET", "POST"])
+@app.route("/manager/schedule", methods=["POST"])
 def manager_schedule():
-    """Two steps without JavaScript: first choose a date, then a free slot and a coach."""
+    """Saves a workout that the manager scheduled from the calendar in manager_workouts."""
     if not is_manager():
         return redirect(url_for("login"))
-    if request.method == "POST":
-        try:
-            workout_date = date_field("workout_date")
-            slot_id = key_number(request.form.get("slot_id", ""), "המועד הקבוע לא נמצא.")
-            type_id, coach_id = coach_choice()
-            db.schedule_workout(slot_id, workout_date, coach_id, type_id, session["user_id"])
-            flash("האימון נקבע.", "success")
-        except (ValueError, db.RuleError) as error:
-            flash(str(error), "error")
-            workout_date = request.form.get("workout_date", "")
-        return redirect(url_for("manager_workouts", day=str(workout_date)))
-
-    chosen = None
-    free_slots = []
-    if request.args.get("date"):
-        try:
-            chosen = date_field("date", request.args)
-            free_slots = db.get_free_slots(chosen)
-        except ValueError as error:
-            flash(str(error), "error")
-    return render_template("manager_schedule.html", chosen=chosen, free_slots=free_slots,
-                           coaches=db.get_active_coaches(), pairs=db.get_certified_pairs(),
-                           today=date.today())
+    try:
+        workout_date = date_field("workout_date")
+        slot_id = key_number(request.form.get("slot_id", ""), "המועד הקבוע לא נמצא.")
+        type_id, coach_id = coach_choice()
+        db.schedule_workout(slot_id, workout_date, coach_id, type_id, session["user_id"])
+        flash("האימון נקבע.", "success")
+    except (ValueError, db.RuleError) as error:
+        flash(str(error), "error")
+    # Back to the same day. If the date was not valid, the calendar shows today.
+    return redirect(url_for("manager_workouts", day=request.form.get("workout_date", "")))
 
 
 @app.route("/manager/workouts")

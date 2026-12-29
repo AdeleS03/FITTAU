@@ -76,9 +76,12 @@
                 <select name="choice" required>
                     <option value="">בחירה…</option>
                     {% if w.SlotKind == 'SPECIAL' %}
-                    {% for type, options in pairs|groupby('Name') %}
-                    <optgroup label="{{ type }} (קושי {{ options[0].Difficulty }})">
-                        {% for p in options %}<option value="{{ p.TypeID }}|{{ p.CoachID }}">{{ type }}: {{ p.FullName }}</option>{% endfor %}
+                    {# Grouped by TypeID and not by name, because two types may have the same name. #}
+                    {% for type_id in pairs|map(attribute='TypeID')|unique %}
+                    {% set options = pairs|selectattr('TypeID', 'equalto', type_id)|list %}
+                    {% set title = options[0].Name ~ ' (קושי ' ~ options[0].Difficulty ~ ')' %}
+                    <optgroup label="{{ title }}">
+                        {% for p in options %}<option value="{{ p.TypeID }}|{{ p.CoachID }}">{{ title }}: {{ p.FullName }}</option>{% endfor %}
                     </optgroup>
                     {% endfor %}
                     {% else %}
