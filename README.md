@@ -1,9 +1,96 @@
-# FITTAU – yoga studio management system (Part B)
+# Welcome to FITTAU 🧘
 
-A Flask web application for the FITTAU studio, built on the database designed in Part A.
-Trainees register, wait for approval, buy a membership, sign a health declaration, and book or
-cancel workouts. Managers approve trainees, manage coaches, certifications, special workout types,
-prices and the schedule, and view reports.
+**נושמים, נמתחים, מתחזקים**
+
+FITTAU is a website for running a yoga studio. Trainees join, buy a membership and book workouts,
+and managers run the whole studio from one place. The site is in Hebrew and works on computers and phones.
+
+**[Visit the live site](https://fittau-studio.azurewebsites.net)** · [Try a demo account](#demo-accounts) · [Run it on your computer](#running-locally)
+
+![The FITTAU home page](docs/screenshots/home.webp)
+
+## What is it for?
+
+A studio has a lot to keep track of: who has a valid membership, which workouts still have room, which coach
+teaches what, and how much came in this month. FITTAU keeps all of it together and checks the studio's
+rules by itself, so a workout is never overbooked and a coach is never assigned to a workout type they aren't certified for.
+
+The studio offers 22 regular and 4 special workouts every week, 60 minutes each.
+
+## For trainees
+
+1. **Register** on the site. The health declaration can be signed now or later.
+2. **Wait for approval** by a studio manager. The site shows a message until then.
+3. **Buy a membership**, monthly or yearly.
+4. **Book workouts** for the next 14 days, and cancel any time before they start.
+
+A membership includes up to 3 regular workouts a week and 2 special workouts a month. Another special workout
+costs extra, and the site shows the price and asks before booking it.
+
+**The schedule:** choose a day, and see the coach, the difficulty of special workouts and the free places.
+
+![The trainee's schedule, with a calendar and the workouts of the chosen day](docs/screenshots/schedule.webp)
+
+| My membership | Buying a membership |
+|---|---|
+| ![Membership status, days left and purchase history](docs/screenshots/membership.webp) | ![The monthly and yearly plans with their prices](docs/screenshots/purchase.webp) |
+
+**On a phone:**
+
+<p>
+  <img src="docs/screenshots/phone_schedule.webp" width="300" alt="The schedule on a narrow screen">
+  <img src="docs/screenshots/phone_my.webp" width="300" alt="The trainee's booked workouts on a narrow screen">
+</p>
+
+## For managers
+
+- **Approve** new trainees and see every member's details and purchases.
+- **Schedule workouts** on a month calendar, and replace a coach when needed.
+- **Manage coaches** and their certifications.
+- **Create special workout types**, with a difficulty, number of places and price.
+- **Update** membership prices.
+- **View reports** on income, popular hours, bookings, cancellations and coaches.
+
+**The month calendar:** what is planned on each day, and which hours are still free.
+
+![The manager's month calendar with the workouts of the chosen day](docs/screenshots/calendar.webp)
+
+**The reports:** charts, with the full table under each one.
+
+![Income by month and the most popular hours of the week](docs/screenshots/reports.webp)
+
+The people and numbers in the pictures are made-up demo data. The site doesn't charge real money: payments are only recorded.
+
+## Demo accounts
+
+These accounts come from `seed_v2.sql`. The password of every seeded account is `Fittau2027!`
+
+| Role | Email |
+|---|---|
+| Manager | manager1@example.com, manager2@example.com |
+| Trainees | trainee01@example.com … trainee60@example.com |
+
+To add another manager: `python create_manager.py`.
+
+## About the project
+
+This is Part B of a university course project: a Flask web application, built on the database designed in Part A.
+
+**Made by group 49:** Yuval Friedlander, Valeriya Kazhdan and Adele Stoller.
+
+**Built with:** Python, Flask, Jinja, MySQL, HTML and CSS, and hosted on Azure.
+
+## Running locally
+
+1. Open the folder in PyCharm and choose the `InformationSystem` interpreter.
+2. In the terminal:
+   ```
+   conda activate InformationSystem
+   pip install -r requirements.txt
+   ```
+3. In MySQL Workbench run `schema.sql` and then `seed_v2.sql` (File > Open SQL Script, then the lightning icon).
+4. Copy `.env.example` to `.env` and put your MySQL password in `DB_PASSWORD`.
+5. `python main.py` and open http://127.0.0.1:5000
 
 ## Project structure
 
@@ -18,30 +105,9 @@ prices and the schedule, and view reports.
 | `seed_v2.sql` | Starting data: 2 managers, 6 coaches, 60 trainees, 7 special types, 26 fixed slots, workouts 22.11.2026–30.01.2027, registrations, cancellations and payments |
 | `sql_reports/` | The five SQL reports from Part A |
 | `templates/` | Jinja pages; all extend `layout.html` |
-| `static/` | `styles.css` (logo colors) and `logo.svg` |
-
-## Running locally
-
-1. Open the folder in PyCharm and choose the `InformationSystem` interpreter.
-2. In the terminal:
-   ```
-   conda activate InformationSystem
-   pip install -r requirements.txt
-   ```
-3. In MySQL Workbench run `schema.sql` and then `seed_v2.sql` (File > Open SQL Script, then the lightning icon).
-4. Copy `.env.example` to `.env` and put your MySQL password in `DB_PASSWORD`.
-5. `python main.py` and open http://127.0.0.1:5000
-
-## Demo accounts (from seed_v2.sql)
-
-The password of every seeded account is `Fittau2027!`
-
-| Role | Email |
-|---|---|
-| Manager | manager1@example.com, manager2@example.com |
-| Trainees | trainee01@example.com … trainee60@example.com |
-
-To add another manager: `python create_manager.py`.
+| `static/` | `styles.css`, the logo files, icons, fonts and pictures |
+| `docs/screenshots/` | The pictures in this README |
+| `.github/workflows/deploy.yml` | Updates the live site after every push to `main` |
 
 ## Business rules and where they are enforced
 
@@ -56,8 +122,6 @@ All the rules run on the server, in `db.py`, inside one transaction with the INS
 * **Capacity** of a special type can shrink only if no future workout of the type has more active registrations than the new capacity.
 
 ## Deployment (Azure App Service + Azure Database for MySQL)
-
-Live site: https://fittau-studio.azurewebsites.net
 
 Every push to `main` updates the live site automatically (`.github/workflows/deploy.yml`; progress is in the
 repository's Actions tab). Database changes are not deployed: run SQL on the Azure server separately.
